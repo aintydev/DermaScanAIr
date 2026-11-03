@@ -1,0 +1,11 @@
+name: dermascanair
+dependencies:
+  - python=3.11
+  - numpy
+  - pip
+  - pip: 
+    - scikit-learn
+    - matplotlib
+    - pandas
+    - seaborn
+    
