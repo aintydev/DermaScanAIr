@@ -1,9 +1,6 @@
 from pathlib import Path
 import pandas as pd
 
-from pathlib import Path
-PROJECT_ROOT = Path().resolve().parent
-
 ### constantes
 RANDOM_STATE = 42
 DIAG_COLS = ["MEL", "NV", "BCC", "AK", "BKL", "DF", "VASC", "SCC"]
@@ -50,10 +47,7 @@ def load_isic_metadata(
     Returns:
         pd.DataFrame: DataFrame contenant les données et le chemin de image pour chaque ligne.
     """
-    # img_dir = PROJECT_ROOT / "data" / "raw" / "images"    
-    metadata_training_gt_path = PROJECT_ROOT / "data" / "raw" / "ISIC_2019_Training_GroundTruth.csv"
-    metadata_training_path = PROJECT_ROOT / "data" / "raw" / "ISIC_2019_Training_Metadata.csv"
-        
+           
     # Chargement des métadonnées de vérité terrain et de métadonnées d'entraînement
     metadata_gt_df = pd.read_csv(metadata_training_gt_path)
     metadata_train_df = pd.read_csv(metadata_training_path)        
