@@ -16,15 +16,17 @@ env.bak/
 venv.bak/
 
 # Data
-data/
-datasets/
-raw_data/
-processed_data/
+data/license
+data/raw
+temp/
 *.csv
 *.xlsx
 *.xls
 *.png
 *.feather
+
+# Models
+models/
 
 # VS Code
 .vscode/
