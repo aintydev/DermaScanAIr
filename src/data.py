@@ -9,16 +9,18 @@ FEATURES_NUM = ["age_approx"]
 FEATURES_CAT = ["sex","anatom_site_general"]
 FEATURES = FEATURES_NUM + FEATURES_CAT
 
+CLASSE_MALIGNES = ["MEL", "BCC", "AK", "SCC"]
+
 ## Mapping des classes en français
 CLASSE_FR_PATIENT = {
-    "MEL": "Mélanome",
-    "NV": "Grain de beauté",
-    "BCC": "Cancer basocellulaire",
-    "AK": "Kératose actinique",
-    "BKL": "Lésion cutanée bénigne",
-    "DF": "Dermatofibrome",
-    "VASC": "Lésion vasculaire",
-    "SCC": "Cancer épidermoïde"    
+    "MEL": "Mélanome",                  # Mélanome (Malin - Danger élevé)
+    "NV": "Grain de beauté",            # Nævus (Bénin)
+    "BCC": "Cancer basocellulaire",     # Carcinome basocellulaire (Malin)
+    "AK": "Kératose actinique",         # Kératose actinique (Considéré Malin/précancéreux en screening initial)
+    "BKL": "Lésion cutanée bénigne",    # Kératose bénigne (Bénin)
+    "DF": "Dermatofibrome",             # Dermatofibrome (Bénin)
+    "VASC": "Lésion vasculaire",        # Lésion vasculaire (Bénin)
+    "SCC": "Cancer épidermoïde"         # Carcinome épidermoïde (Malin)
 }
 
 ## mapping des localisations anatomiques en français
