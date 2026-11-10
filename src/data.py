@@ -9,7 +9,7 @@ FEATURES_NUM = ["age_approx"]
 FEATURES_CAT = ["sex","anatom_site_general"]
 FEATURES = FEATURES_NUM + FEATURES_CAT
 
-CLASSE_MALIGNES = ["MEL", "BCC", "AK", "SCC"]
+CLASSE_MALIGNES = [0, 2, 3, 7]
 
 ## Mapping des classes en français
 CLASSE_FR_PATIENT = {
