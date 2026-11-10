@@ -13,14 +13,14 @@ CLASSE_MALIGNES = [0, 2, 3, 7]
 
 ## Mapping des classes en français
 CLASSE_FR_PATIENT = {
-    "MEL": "Mélanome",                  # Mélanome (Malin - Danger élevé)
-    "NV": "Grain de beauté",            # Nævus (Bénin)
-    "BCC": "Cancer basocellulaire",     # Carcinome basocellulaire (Malin)
-    "AK": "Kératose actinique",         # Kératose actinique (Considéré Malin/précancéreux en screening initial)
-    "BKL": "Lésion cutanée bénigne",    # Kératose bénigne (Bénin)
-    "DF": "Dermatofibrome",             # Dermatofibrome (Bénin)
-    "VASC": "Lésion vasculaire",        # Lésion vasculaire (Bénin)
-    "SCC": "Cancer épidermoïde"         # Carcinome épidermoïde (Malin)
+    "MEL": "Mélanome (Malin - Danger élevé)",  
+    "NV": "Grain de beauté(Bénin)",            
+    "BCC": "Cancer basocellulaire (Malin)",     
+    "AK": "Kératose actinique (Malin - précancéreux)",
+    "BKL": "Lésion cutanée bénigne (Bénin)",   
+    "DF": "Dermatofibrome (Bénin)",            
+    "VASC": "Lésion vasculaire (Bénin)",       
+    "SCC": "Cancer épidermoïde (Malin)"        
 }
 
 ## mapping des localisations anatomiques en français
