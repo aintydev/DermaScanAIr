@@ -4,6 +4,7 @@ import pandas as pd
 ### constantes
 RANDOM_STATE = 42
 DIAG_COLS = ["MEL", "NV", "BCC", "AK", "BKL", "DF", "VASC", "SCC"]
+DIAG_BM = ["BENIN", "MALIN"]
 
 FEATURES_NUM = ["age_approx"]
 FEATURES_CAT = ["sex"]
