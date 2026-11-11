@@ -6,7 +6,7 @@ RANDOM_STATE = 42
 DIAG_COLS = ["MEL", "NV", "BCC", "AK", "BKL", "DF", "VASC", "SCC"]
 
 FEATURES_NUM = ["age_approx"]
-FEATURES_CAT = ["sex","anatom_site_general"]
+FEATURES_CAT = ["sex"]
 FEATURES = FEATURES_NUM + FEATURES_CAT
 
 CLASSE_MALIGNES = [0, 2, 3, 7]
