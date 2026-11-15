@@ -1,7 +1,11 @@
 from pathlib import Path
 import pandas as pd
+import torch
+from torchvision.transforms import v2  # Modern torchvision transforms
 
 ### constantes
+# Image size compatible with models like EfficientNet or ResNet
+IMG_SIZE = 224
 RANDOM_STATE = 42
 DIAG_COLS = ["MEL", "NV", "BCC", "AK", "BKL", "DF", "VASC", "SCC"]
 DIAG_BM = ["BENIN", "MALIN"]
@@ -64,3 +68,23 @@ def load_isic_metadata(
     #)
 
     return metadata_df
+
+# --- Transformations ---
+train_transform = v2.Compose([
+    v2.Resize((IMG_SIZE, IMG_SIZE)),
+    v2.RandomHorizontalFlip(p=0.5),
+    v2.RandomVerticalFlip(p=0.5),
+    v2.RandomRotation(degrees=15),
+    v2.ColorJitter(brightness=0.1, contrast=0.1),
+    v2.ToImage(),
+    v2.ToDtype(torch.float32, scale=True),
+    v2.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+])
+
+val_transform = v2.Compose([
+    v2.Resize((IMG_SIZE, IMG_SIZE)),
+    v2.ToImage(),
+    v2.ToDtype(torch.float32, scale=True),
+    v2.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+])
+
