@@ -58,3 +58,33 @@ class GradCAM:
       cam = np.zeros_like(cam)
 
     return cam
+
+def show_gradcam_on_image(img_path, heatmap, alpha=0.5):
+  # Chargement de l'image originale
+  img = cv2.imread(img_path)
+  img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+  img = cv2.resize(img, (224, 224))
+
+  # Redimensionnement de la heatmap à la taille de l'image
+  heatmap_resized = cv2.resize(heatmap, (224, 224))
+
+  # Conversion de la heatmap en fausses couleurs (Jet colormap)
+  heatmap_uint8 = np.uint8(255 * heatmap_resized)
+  heatmap_color = cv2.applyColorMap(heatmap_uint8, cv2.COLORMAP_JET)
+  heatmap_color = cv2.cvtColor(heatmap_color, cv2.COLOR_BGR2RGB)
+
+  # Superposition pondérée
+  superimposed = np.uint8(alpha * heatmap_color + (1 - alpha) * img)
+
+  # Affichage côte à côte
+  plt.figure(figsize=(10, 5))
+  plt.subplot(1, 2, 1)
+  plt.imshow(img)
+  plt.title("Image Originale")
+  plt.axis("off")
+
+  plt.subplot(1, 2, 2)
+  plt.imshow(superimposed)
+  plt.title("Grad-CAM (Zone d'attention du modèle)")
+  plt.axis("off")
+  plt.show()
