@@ -2,16 +2,16 @@ from pathlib import Path
 
 PROJECT_ROOT = Path.cwd().parent
 # Chemins
-dataset_path = PROJECT_ROOT + "/DermaData/"
-images_path = PROJECT_ROOT + "/DermaData/raw/images/"
-data_processed_path = PROJECT_ROOT + "/DermaScanAIr/data/processed/"
-models_path = PROJECT_ROOT + "/DermaScanAIr/models/"
+dataset_path = PROJECT_ROOT / "DermaData"
+images_path = PROJECT_ROOT / "DermaData/raw/images"
+data_processed_path = PROJECT_ROOT / "DermaScanAIr/data/processed"
+models_path = PROJECT_ROOT / "DermaScanAIr/models"
 
-metadata_training_gt_path = dataset_path + "raw/ISIC_2019_Training_GroundTruth.csv"
-metadata_training_path = dataset_path + "raw/ISIC_2019_Training_Metadata.csv"
-df_splits_path = data_processed_path + "df_splits.joblib"
-splits_path = data_processed_path + "splits.joblib"
-splits_images_path = data_processed_path + "split_images.json"
+metadata_training_gt_path = dataset_path / "raw/ISIC_2019_Training_GroundTruth.csv"
+metadata_training_path = dataset_path / "raw/ISIC_2019_Training_Metadata.csv"
+df_splits_path = data_processed_path / "df_splits.joblib"
+splits_path = data_processed_path / "splits.joblib"
+splits_images_path = data_processed_path / "split_images.json"
 
 ### constantes
 RANDOM_STATE = 42
