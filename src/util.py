@@ -4,6 +4,7 @@ import torch
 import torch.nn as nn
 from torchvision import transforms
 from torchvision.models import efficientnet_b0, EfficientNet_B0_Weights
+from torch.utils.tensorboard import SummaryWriter
 
 from sklearn.metrics import roc_auc_score
 
@@ -173,20 +174,28 @@ def train_full_model(
     model_save_path="best_binary_model.pth",
 ):
   """Boucle d'entraînement complète avec suivi, checkpointing et early stopping."""
-  early_stopping = EarlyStopping(
-      patience=patience, mode="max"
-  )  # On maximise l'AUC-ROC de validation
+  
+  # 1. Initialisation de TensorBoard (génère un dossier 'runs/')
+  writer = SummaryWriter(log_dir="runs/binary_experiment")
+  
+  # 2. On arrete si on peut
+  early_stopping = EarlyStopping(patience=patience, mode="max")  # On maximise l'AUC-ROC de validation
   best_val_auc = 0.0
+  
+  # 3. Ajout d'un Learning Rate Scheduler (réduit le LR de moitié si l'AUC stagne pendant 2 époques)
+  scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+      optimizer, mode="max", factor=0.5, patience=2, verbose=True
+  )
 
   history = {"train_loss": [], "val_loss": [], "val_auc": []}
 
   for epoch in range(epochs):
     print(f"\n--- Époque {epoch + 1}/{epochs} ---")
 
-    # --- 1. PHASE D'ENTRAÎNEMENT ---
+    # --- 4. PHASE D'ENTRAÎNEMENT ---
     train_epoch_loss = train_one_epoch(model, train_loader, criterion, optimizer, device)
 
-    # --- 2. PHASE DE VALIDATION ---
+    # --- 5. PHASE DE VALIDATION ---
     val_epoch_loss, val_auc, _, _ = evaluate(model, val_loader, criterion, device)
     
     # Enregistrement des métriques dans l'historique
@@ -198,8 +207,21 @@ def train_full_model(
         f"Résultats -> Train Loss: {train_epoch_loss:.4f} | Val Loss:"
         f" {val_epoch_loss:.4f} | Val AUC: {val_auc:.4f}"
     )
+    
+    # --- 6. Enregistrement TensorBoard ---
+    writer.add_scalar("Loss/Train", train_epoch_loss, epoch)
+    writer.add_scalar("Loss/Val", val_epoch_loss, epoch)
+    writer.add_scalar("Metrics/Val_AUC", val_auc, epoch)
+    writer.add_scalar(
+        "Learning_Rate", optimizer.param_groups[0]["lr"], epoch
+    )
 
-    # --- 3. CHECKPOINTING & EARLY STOPPING ---
+    # --- 7. Mise à jour du Scheduler ---
+    scheduler.step(
+        val_auc
+    )  # Le scheduler analyse l'AUC pour décider de baisser le LR ou non
+
+    # --- 8. CHECKPOINTING & EARLY STOPPING ---
     # Sauvegarde si c'est le meilleur modèle
     if val_auc > best_val_auc:
       best_val_auc = val_auc
@@ -214,6 +236,8 @@ def train_full_model(
           " éviter le surapprentissage."
       )
       break
+  
+  writer.close()
 
   print(
       f"\nEntraînement terminé. Meilleur AUC de validation atteint :"

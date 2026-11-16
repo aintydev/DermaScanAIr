@@ -4,7 +4,6 @@ import numpy as np
 import torch
 from torchvision import transforms
 
-
 class GradCAM:
 
   def __init__(self, model, target_layer):
@@ -87,4 +86,4 @@ def show_gradcam_on_image(img_path, heatmap, alpha=0.5):
   plt.imshow(superimposed)
   plt.title("Grad-CAM (Zone d'attention du modèle)")
   plt.axis("off")
-  plt.show()
+  plt.show() 
