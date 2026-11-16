@@ -3,45 +3,92 @@ from PIL import Image
 import pandas as pd
 import torch
 from torch.utils.data import Dataset
-from torchvision import transforms
 
 
-class ISICDataset(Dataset):
-
-  def __init__(self, df, img_dir=None, transform=None):
-    """Args:
-
-        df (pd.DataFrame): DataFrame containing the dataset records.
-        img_dir (str, optional): Root directory where images are stored.
-        transform (callable, optional): Torchvision transforms to apply to
-        images.
+def load_isic_metadata(
+    metadata_training_gt_path: str = "",
+    metadata_training_path: str = "",    
+) -> pd.DataFrame:
     """
-    self.df = df.reset_index(drop=True)
-    self.img_dir = img_dir
-    self.transform = transform
+    Chargement des données à partir des fichiers csv et retourne un Dataframe
 
-  def __len__(self):
-    return len(self.df)
+    Args:
+        metadata_training_gt_path (str): Chemin vers le fichier CSV "training ground truth".
+        metadata_training_path (str): Chemin vers le fichier CSV "training".
+        
+    Returns:
+        pd.DataFrame: DataFrame contenant les données et le chemin de image pour chaque ligne.
+    """
+           
+    # Chargement des métadonnées de vérité terrain et de métadonnées d'entraînement
+    metadata_gt_df = pd.read_csv(metadata_training_gt_path)
+    metadata_train_df = pd.read_csv(metadata_training_path)        
+    
+    ## concatenation des deux DataFrames sur la colonne "image"
+    metadata_df = pd.merge(metadata_train_df, metadata_gt_df, on="image", how="left")
 
-  def __getitem__(self, idx):
-    # 1. Get the image path
-    img_path = self.df.loc[idx, "image_path"]  # Adjust column name if needed
-    if self.img_dir and not os.path.isabs(img_path):
-      img_path = os.path.join(self.img_dir, img_path)
+    # Add a new column for the image paths
+    #metadata_df["image_path"] = metadata_df["image"].apply(
+    #    lambda x: str(Path(img_dir) / f"{x}.jpg")
+    #)
 
-    # 2. Load image using PIL and ensure RGB format
-    try:
-      image = Image.open(img_path).convert("RGB")
-    except Exception as e:
-      raise RuntimeError(f"Error loading image at {img_path}: {e}")
+    return metadata_df
+    
+class BinaryDataset(Dataset):
+    def __init__(self, df, img_dir=None, transform=None):
+        self.df = df.reset_index(drop=True)
+        self.img_dir = img_dir
+        self.transform = transform
 
-    # 3. Get the label (Binary: 0 for Benign, 1 for Malignant)
-    label = self.df.loc[idx, "target"]  # Adjust column name if needed
-    # Use torch.float32 for BCEWithLogitsLoss, or torch.long for CrossEntropyLoss
-    label = torch.tensor(label, dtype=torch.float32)
+    def __len__(self):
+        return len(self.df)
 
-    # 4. Apply transformations (Data Augmentation / Normalization)
-    if self.transform:
-      image = self.transform(image)
+    def __getitem__(self, idx):
+        # Récupération du chemin de l'image
+        img_path = self.img_dir + self.df.loc[idx, 'image'] + '.jpg'
+        if self.img_dir and not os.path.isabs(img_path):
+            img_path = os.path.join(self.img_dir, img_path)
 
-    return image, label
+        # Chargement de l'image
+        image = Image.open(img_path).convert('RGB')
+
+        # Récupération du label binaire (0: Bénin, 1: Malin)
+        label = float(self.df.loc[idx, 'target_mal'])
+        label_tensor = torch.tensor(label, dtype=torch.float32)
+
+        # Application des transformations
+        if self.transform:
+            image = self.transform(image)
+
+        return image, label_tensor
+      
+def get_sous_ensemble(
+    df, target_col="target", n_per_class=500, random_state=42
+):
+  """Extrait un sous-ensemble aléatoire du DataFrame avec un nombre
+
+  maximal d'échantillons par classe.
+  """
+  sampled_dfs = []
+  classes = df[target_col].unique()
+
+  for cls in classes:
+    class_df = df[df[target_col] == cls]
+    # Si la classe a moins d'images que le quota demandé, on prend tout ce qui existe
+    n = min(len(class_df), n_per_class)
+    sampled_cls = class_df.sample(n=n, random_state=random_state)
+    sampled_dfs.append(sampled_cls)
+
+  # Concaténation et mélange (shuffle) global pour éviter d'avoir tous les bénins puis tous les malins
+  subset_df = (
+      pd.concat(sampled_dfs)
+      .sample(frac=1, random_state=random_state)
+      .reset_index(drop=True)
+  )
+
+  print(
+      "Sous-ensemble créé avec succès :"
+      f" {len(subset_df)} images au total."
+  )
+  print(subset_df[target_col].value_counts())
+  return subset_df
