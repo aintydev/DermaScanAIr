@@ -184,7 +184,7 @@ def train_full_model(
   
   # 3. Ajout d'un Learning Rate Scheduler (réduit le LR de moitié si l'AUC stagne pendant 2 époques)
   scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-      optimizer, mode="max", factor=0.5, patience=2, verbose=True
+      optimizer, mode="max", factor=0.5, patience=2
   )
 
   history = {"train_loss": [], "val_loss": [], "val_auc": []}
