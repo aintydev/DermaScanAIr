@@ -46,7 +46,7 @@ class BinaryDataset(Dataset):
 
     def __getitem__(self, idx):
         # Récupération du chemin de l'image
-        img_path = self.img_dir + self.df.loc[idx, "image"] + ".jpg"
+        img_path = self.img_dir + "/" + self.df.loc[idx, "image"] + ".jpg"
         if self.img_dir and not os.path.isabs(img_path):
             img_path = os.path.join(self.img_dir, img_path)
 
