@@ -9,6 +9,7 @@ from sklearn.metrics import (
     f1_score,
     recall_score,
     roc_auc_score,
+    roc_curve,
 )
 
 
