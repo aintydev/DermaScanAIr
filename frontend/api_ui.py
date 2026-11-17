@@ -1,0 +1,101 @@
+import requests
+import streamlit as st
+from PIL import Image
+
+# Configuration de la page Streamlit
+st.set_page_config(
+    page_title="ISIC Skin Lesion Classifier", page_icon="🩺", layout="centered"
+)
+
+st.title("🩺 Assistant IA - Diagnostic de Lésions Cutanées")
+st.markdown(
+    "Démonstration du **Bloc 05 (RNCP38616)** : Architecture découplée"
+    " **FastAPI (Backend)** + **Streamlit (Frontend)** alimentée par un modèle"
+    " PyTorch (ISIC 2019)."
+)
+
+st.markdown("---")
+
+# URL de l'API FastAPI (par défaut en local)
+API_URL = "http://localhost:8000/predict"
+
+# Zone de téléchargement d'image
+uploaded_file = st.file_uploader(
+    "Téléchargez une image de grain de beauté ou de lésion (JPG, JPEG, PNG)",
+    type=["jpg", "jpeg", "png"],
+)
+
+if uploaded_file is not None:
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.subheader("Image soumise")
+        image = Image.open(uploaded_file)
+        st.image(image, use_container_width=True)
+
+    with col2:
+        st.subheader("Résultat de l'Inférence")
+
+        if st.button("Lancer l'analyse du modèle", type="primary"):
+            with st.spinner(
+                "Appel de l'API et traitement par le réseau de neurones..."
+            ):
+                try:
+                    # Préparation du fichier binaire pour la requête HTTP POST vers FastAPI
+                    files = {
+                        "file": (
+                            uploaded_file.name,
+                            uploaded_file.getvalue(),
+                            uploaded_file.type,
+                        )
+                    }
+
+                    # Envoi de la requête à l'API FastAPI
+                    response = requests.post(API_URL, files=files)
+
+                    if response.status_code == 200:
+                        result = response.json()
+                        prediction = result["prediction"]
+                        prob_malignant = result["probability_malignant"]
+                        prob_benign = result["probability_benign"]
+
+                        # Affichage visuel conditionnel selon le diagnostic
+                        if prediction == "Malin":
+                            st.error(
+                                f"🚨 Diagnostic : **{prediction}**"
+                            )  # Alerte rouge pour le cas malin
+                        else:
+                            st.success(
+                                f"✅ Diagnostic : **{prediction}**"
+                            )  # Vert pour le cas bénin
+
+                        # Affichage des métriques de probabilité
+                        st.metric(
+                            label="Score de Malignité",
+                            value=f"{prob_malignant * 100:.2f}%",
+                        )
+                        st.metric(
+                            label="Score de Bénignité",
+                            value=f"{prob_benign * 100:.2f}%",
+                        )
+
+                        st.warning(
+                            "⚠️ *Avertissement médical : Cet outil est une aide à la"
+                            " décision issue d'un projet de certification et ne se"
+                            " substitue en aucun cas à un diagnostic dermatologique"
+                            " professionnel.*"
+                        )
+
+                    else:
+                        st.error(
+                            f"Erreur de l'API ({response.status_code}) :"
+                            f" {response.json().get('detail', 'Erreur inconnue')}"
+                        )
+
+                except requests.exceptions.ConnectionError:
+                    st.error(
+                        "❌ Impossible de joindre l'API FastAPI. Vérifiez que le serveur"
+                        " tourne bien sur `http://localhost:8000`."
+                    )
+                except Exception as e:
+                    st.error(f"Une erreur technique est survenue : {e}")

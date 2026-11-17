@@ -1,4 +1,4 @@
-import os
+import os, joblib
 from PIL import Image
 import pandas as pd
 import torch
@@ -33,6 +33,14 @@ def load_isic_metadata(
     # )
 
     return metadata_df
+
+
+def load_data_splitted(df_splits_path, splits_path):
+    # restaurer les données sauvegardées
+    df_data = joblib.load(df_splits_path)
+    df_data_splits = joblib.load(splits_path)
+
+    return df_data, df_data_splits
 
 
 class BinaryDataset(Dataset):

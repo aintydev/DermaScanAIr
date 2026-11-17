@@ -12,6 +12,7 @@ metadata_training_path = dataset_path / "raw/ISIC_2019_Training_Metadata.csv"
 df_splits_path = data_processed_path / "df_splits.joblib"
 splits_path = data_processed_path / "splits.joblib"
 splits_images_path = data_processed_path / "split_images.json"
+best_model_path = models_path / "best_binary_model.pth"
 
 ### constantes
 RANDOM_STATE = 42
@@ -23,11 +24,13 @@ FEATURES_CAT = ["sex", "anatom_site_general"]
 FEATURES = FEATURES_NUM + FEATURES_CAT
 
 CLASSE_MALIGNES = [0, 2, 3, 7]
+N_CLASSES = len(DIAG_BM)  # nombre de classes en sortie
 
 # HYPERPARAMÈTRES
 BATCH_SIZE = 32
-EPOCHS = 5
-LEARNING_RATE = 1e-4
+EPOCHS_P1 = 5
+EPOCHS_P2 = 10
+LR = 1e-4
 LR_LOW = 1e-5
 IMG_SIZE = 224
 

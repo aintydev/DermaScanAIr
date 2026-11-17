@@ -3,11 +3,12 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from PIL import Image
 import torch
 import torch.nn as nn
-from torchvision import transforms
+from torchvision import transform
 from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
 
-from src.util import detecter_materiel, val_transform
-from src.data import models_path
+from src.train import detecter_materiel, val_transform
+from src.models import get_isic_model
+from src.constants import best_model_path
 
 # 1. Initialisation de l'application FastAPI
 app = FastAPI(
@@ -20,33 +21,26 @@ app = FastAPI(
 )
 
 # 2. Configuration du périphérique (CPU pour l'inférence en API par défaut)
-device, PROFIL_AUTO, MATERIEL = detecter_materiel()
+DEVICE, PROFIL_AUTO, MATERIEL = detecter_materiel()
 
 
 # 3. Fonction pour reconstruire l'architecture du modèle
-def get_binary_model():
-    weights = EfficientNet_B0_Weights.DEFAULT
-    model = efficientnet_b0(weights=weights)
-    in_features = model.classifier[1].in_features
-    model.classifier[1] = nn.Sequential(
-        nn.Dropout(p=0.3, inplace=True), nn.Linear(in_features, 1)
-    )
-    return model
+model = get_isic_model(num_classes=1, freeze_backbone=False)
+model.load_state_dict(torch.load("best_binary_model.pth", map_location=DEVICE))
+model.eval()
 
 
 # 4. Chargement global du modèle au démarrage de l'API (évite de le recharger à chaque requête)
-MODEL_PATH = (
-    models_path + "best_binary_model.pth"
-)  # Assurez-vous que le fichier est accessible
-model = get_binary_model()
+MODEL_PATH = best_model_path
+model = get_isic_model(num_classes=1, freeze_backbone=True).to(DEVICE)
 
 try:
-    model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
-    model.to(device)
+    model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
+    model.to(DEVICE)
     model.eval()
     print(
         f"✅ Modèle chargé avec succès depuis {MODEL_PATH} sur le périphérique"
-        f" {device}."
+        f" {DEVICE}."
     )
 except Exception as e:
     print(
@@ -82,7 +76,7 @@ async def predict_lesion(file: UploadFile = File(...)):
         image = Image.open(BytesIO(contents)).convert("RGB")
 
         # Application des transformations PyTorch
-        input_tensor = transform(image).unsqueeze(0).to(device)
+        input_tensor = transform(image).unsqueeze(0).to(DEVICE)
 
         # Inférence avec le modèle PyTorch
         with torch.no_grad():

@@ -2,15 +2,32 @@ import os, random
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.optim as optim
 from torchvision import transforms
 from torchvision.models import efficientnet_b0, EfficientNet_B0_Weights
 from torch.utils.tensorboard import SummaryWriter
+from torch.utils.data import DataLoader
 
 from sklearn.metrics import roc_auc_score
 
 from tqdm import tqdm
 
-from src.data import IMG_SIZE, RANDOM_STATE
+# Importations depuis vos modules personnalisés
+from src.dataset import BinaryDataset, load_data_splitted, get_sous_ensemble
+from src.models import get_isic_model
+from src.constants import (
+    IMG_SIZE,
+    RANDOM_STATE,
+    best_model_path,
+    images_path,
+    df_splits_path,
+    splits_path,
+    LR_LOW,
+    LR,
+    BATCH_SIZE,
+    EPOCHS_P1,
+    EPOCHS_P2,
+)
 
 
 def detecter_materiel():
@@ -33,6 +50,8 @@ def fixer_seed(seed=RANDOM_STATE):
         torch.cuda.manual_seed_all(seed)
 
 
+DEVICE, PROFIL_AUTO, MATERIEL = detecter_materiel()
+
 # Transformations pour le train (avec Data Augmentation) et la validation
 train_transform = transforms.Compose(
     [
@@ -53,28 +72,6 @@ val_transform = transforms.Compose(
         transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
     ]
 )
-
-
-def get_binary_model(freeze_backbone=True):
-    # Chargement d'un modèle pré-entraîné performant et léger
-    weights = EfficientNet_B0_Weights.DEFAULT
-    model = efficientnet_b0(weights=weights)
-
-    # 2. Geler (freeze) tout le backbone si demandé
-    if freeze_backbone:
-        for param in model.parameters():
-            param.requires_grad = False
-        print(
-            "-> Backbone gelé : Seule la tête de classification sera entraînée"
-            " initialement."
-        )
-
-    # Remplacement de la tête de classification pour une sortie binaire (1 neurone)
-    in_features = model.classifier[1].in_features
-    model.classifier[1] = nn.Sequential(
-        nn.Dropout(p=0.3, inplace=True), nn.Linear(in_features, 1)
-    )
-    return model
 
 
 def train_one_epoch(model, dataloader, criterion, optimizer, device):
@@ -253,3 +250,127 @@ def train_full_model(
         f" {best_val_auc:.4f}"
     )
     return history
+
+
+def train(models_path, subset=500):
+    print(f"🚀 Utilisation du périphérique : {DEVICE}")
+
+    utiliser_pin_memory = DEVICE == "cuda"
+
+    # --- 2. CHARGEMENT DES DATAFRAMES ---
+    # (Exemple : vos dataframes sauvegardés à la fin du Bloc 03)
+    try:
+        df_data, _ = load_data_splitted(df_splits_path, splits_path)
+        df_train, df_test, df_val = (
+            df_data["df_train"],
+            df_data["df_test"],
+            df_data["df_val"],
+        )
+    except FileNotFoundError:
+        print(
+            "❌ Erreur : Les dataframes d'entraînement ou de validation sont introuvables."
+        )
+        return
+
+    # Instanciation des Datasets
+    if subset:
+        df_train = get_sous_ensemble(
+            df_train, target_col="target_mal", n_per_class=subset
+        )
+        df_val = get_sous_ensemble(
+            df_val, target_col="target_mal", n_per_class=subset // 4
+        )
+        df_test = get_sous_ensemble(
+            df_test, target_col="target_mal", n_per_class=subset // 4
+        )
+
+    train_dataset = BinaryDataset(
+        df_train, img_dir=str(images_path), transform=train_transform
+    )
+    val_dataset = BinaryDataset(
+        df_val, img_dir=str(images_path), transform=val_transform
+    )
+    test_dataset = BinaryDataset(
+        df_test, img_dir=str(images_path), transform=val_transform
+    )
+
+    # Instanciation des DataLoaders
+    train_loader = DataLoader(
+        train_dataset,
+        batch_size=BATCH_SIZE,
+        shuffle=True,
+        num_workers=2,
+        pin_memory=utiliser_pin_memory,
+    )
+    val_loader = DataLoader(
+        val_dataset,
+        batch_size=BATCH_SIZE,
+        shuffle=False,
+        num_workers=2,
+        pin_memory=utiliser_pin_memory,
+    )
+    test_loader = DataLoader(
+        test_dataset,
+        batch_size=BATCH_SIZE,
+        shuffle=False,
+        num_workers=2,
+        pin_memory=utiliser_pin_memory,
+    )
+
+    # --- 4. GESTION DU DÉSÉQUILIBRE DE CLASSES ---
+    num_negatives = (df_train["target"] == 0).sum()
+    num_positives = (df_train["target"] == 1).sum()
+    pos_weight_value = num_negatives / max(num_positives, 1)
+    pos_weight = torch.tensor([pos_weight_value], dtype=torch.float32).to(DEVICE)
+    print(f"⚖️ Gestion du déséquilibre : pos_weight = {pos_weight_value:.2f}")
+
+    # --- 5. INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
+    # Phase 1 : Backbone gelé (Linear Probing)
+    model = get_isic_model(num_classes=1, freeze_backbone=True).to(DEVICE)
+    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+    optimizer = optim.AdamW(
+        filter(lambda p: p.requires_grad, model.parameters()),
+        lr=LR,
+        weight_decay=1e-4,
+    )
+
+    train_full_model(
+        model=model,
+        train_loader=train_loader,
+        val_loader=val_loader,
+        criterion=criterion,
+        optimizer=optimizer,
+        device=DEVICE,
+        epochs=EPOCHS_P1,  # 3 à 5 époques suffisent pour la phase 1
+        patience=2,
+        model_save_path=models_path,
+    )
+
+    # Phase 2 : Fine Tuning
+    # 1. Charger le meilleur modèle de la Phase 1
+    model.load_state_dict(torch.load(models_path, map_location=DEVICE))
+
+    # DÉGELER TOUTES LES COUCHES DU MODÈLE
+    for param in model.parameters():
+        param.requires_grad = True
+    print("🔓 Dégel complet : Le modèle est entièrement ouvert pour le Fine-Tuning.")
+
+    # NOUVEL OPTIMISEUR avec un Learning Rate BEAUCOUP PLUS FAIBLE
+    # C'est crucial pour ne pas "casser" les poids pré-entraînés avec de trop grosses mises à jour.
+    optimizer = optim.AdamW(model.parameters(), lr=LR_LOW, weight_decay=1e-4)
+
+    train_full_model(
+        model=model,
+        train_loader=train_loader,
+        val_loader=val_loader,
+        criterion=criterion,
+        optimizer=optimizer,
+        device=DEVICE,
+        epochs=EPOCHS_P2,  # Un peu plus d'époques pour converger finement
+        patience=3,  # Early stopping pour s'arrêter au meilleur moment
+        model_save_path=models_path,  # Met à jour le meilleur modèle global
+    )
+
+
+if __name__ == "__main__":
+    train(models_path=str(best_model_path))
