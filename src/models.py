@@ -3,7 +3,7 @@ import torch.nn as nn
 from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
 
 
-def get_isic_model(num_classes=1, freeze_backbone=True, pretrained=True):
+def get_binary_model(num_classes=1, freeze_backbone=True, pretrained=True):
     """Instancie un modèle EfficientNet-B0 adapté pour le dataset ISIC 2019.
 
     Args:

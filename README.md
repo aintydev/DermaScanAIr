@@ -1,6 +1,15 @@
 ## DERMASCANAIR ###
 
+
 ```shell
+##### ENTRAINEMENT
+python src/train.py
+
+#### EVALUEATION + METRIQUES
+python src/evaluate.py
+
+
+###################
 ## 1. Lancer le Backend FastAPI
 uvicorn api.app:app --reload --host 127.0.0.1 --port 8000
 

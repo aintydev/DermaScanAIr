@@ -14,7 +14,7 @@ from tqdm import tqdm
 
 # Importations depuis vos modules personnalisés
 from src.dataset import BinaryDataset, load_data_splitted, get_sous_ensemble
-from src.models import get_isic_model
+from src.models import get_binary_model
 from src.constants import (
     IMG_SIZE,
     RANDOM_STATE,
@@ -326,7 +326,7 @@ def train(models_path, subset=500):
 
     # --- 5. INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
     # Phase 1 : Backbone gelé (Linear Probing)
-    model = get_isic_model(num_classes=1, freeze_backbone=True).to(DEVICE)
+    model = get_binary_model(num_classes=1, freeze_backbone=True).to(DEVICE)
     criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
     optimizer = optim.AdamW(
         filter(lambda p: p.requires_grad, model.parameters()),

@@ -7,7 +7,7 @@ from torchvision import transform
 from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
 
 from src.train import detecter_materiel, val_transform
-from src.models import get_isic_model
+from src.models import get_binary_model
 from src.constants import best_model_path
 
 # 1. Initialisation de l'application FastAPI
@@ -25,14 +25,14 @@ DEVICE, PROFIL_AUTO, MATERIEL = detecter_materiel()
 
 
 # 3. Fonction pour reconstruire l'architecture du modèle
-model = get_isic_model(num_classes=1, freeze_backbone=False)
+model = get_binary_model(num_classes=1, freeze_backbone=False)
 model.load_state_dict(torch.load("best_binary_model.pth", map_location=DEVICE))
 model.eval()
 
 
 # 4. Chargement global du modèle au démarrage de l'API (évite de le recharger à chaque requête)
 MODEL_PATH = best_model_path
-model = get_isic_model(num_classes=1, freeze_backbone=True).to(DEVICE)
+model = get_binary_model(num_classes=1, freeze_backbone=True).to(DEVICE)
 
 try:
     model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
