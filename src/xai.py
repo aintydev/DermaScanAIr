@@ -33,10 +33,17 @@ class GradCAM:
 
         # On cible le logit de sortie (score brut)
         score = output[0, 0]  # 0 car sortie binaire unique (probabilité de malignité)
+        # score = output[0, output.argmax(dim=1)] # Exemple pour une classification multiclasse
 
         # 2. Backward pass pour calculer les gradients
         self.model.zero_grad()
         score.backward()
+
+        # À ce stade, le hook s'est déclenché et self.gradients ne doit plus être None !
+        if self.gradients is None:
+            raise RuntimeError(
+                "Les gradients n'ont pas été capturés. Vérifiez que le hook est bien enregistré sur target_layer."
+            )
 
         # 3. Global Average Pooling sur les gradients (poids de chaque canal)
         weights = torch.mean(self.gradients, dim=(2, 3), keepdim=True)  # [1, C, 1, 1]
