@@ -252,7 +252,7 @@ def train_full_model(
     return history
 
 
-def train(models_path, subset=500):
+def train(models_path, subset):
     print(f"🚀 Utilisation du périphérique : {DEVICE}")
 
     utiliser_pin_memory = DEVICE == "cuda"
@@ -373,4 +373,4 @@ def train(models_path, subset=500):
 
 
 if __name__ == "__main__":
-    train(models_path=str(best_model_path))
+    train(models_path=str(best_model_path), subset=50)
