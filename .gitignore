@@ -15,6 +15,7 @@ venv.bak/
 # Data
 data/license
 data/raw
+data/demo_img
 temp/
 *.csv
 *.xlsx

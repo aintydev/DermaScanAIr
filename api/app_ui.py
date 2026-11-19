@@ -1,3 +1,4 @@
+from pathlib import Path
 import requests
 import streamlit as st
 from PIL import Image
@@ -7,7 +8,19 @@ st.set_page_config(
     page_title="ISIC Skin Lesion Classifier", page_icon="🩺", layout="centered"
 )
 
-st.title("🩺 Assistant IA - Diagnostic de Lésions Cutanées")
+# Chemin du logo
+HEADER_IMAGE = "/app/assets/logo_dermascanair.jpeg"
+
+col_logo, col_titre = st.columns([2, 4], vertical_alignment="center")
+with col_logo:
+    if Path(HEADER_IMAGE).exists() or HEADER_IMAGE.startswith(("http://", "https://")):
+        st.image(HEADER_IMAGE, width=230)
+    else:
+        st.write("🖼️")
+
+with col_titre:
+    st.title("Assistant IA - Diagnostic de Lésions Cutanées")
+
 st.markdown(
     "Démonstration du **Bloc 05 (RNCP38616)** : Architecture découplée"
     " **FastAPI (Backend)** + **Streamlit (Frontend)** alimentée par un modèle"
@@ -42,7 +55,7 @@ if uploaded_file is not None:
             ):
                 try:
                     # Préparation du fichier binaire pour la requête HTTP POST vers FastAPI
-                    files = {
+                    file = {
                         "file": (
                             uploaded_file.name,
                             uploaded_file.getvalue(),
@@ -50,8 +63,13 @@ if uploaded_file is not None:
                         )
                     }
 
+                    print("coucou 1")
+
                     # Envoi de la requête à l'API FastAPI
-                    response = requests.post(API_URL, files=files)
+                    response = requests.post(API_URL, files=file)
+
+                    print("coucou 2")
+                    print(response)
 
                     if response.status_code == 200:
                         result = response.json()
@@ -88,7 +106,7 @@ if uploaded_file is not None:
 
                     else:
                         st.error(
-                            f"Erreur de l'API ({response.status_code}) :"
+                            f"Erreur de l'API ({response.status_code}) : {response.text}"
                             f" {response.json().get('detail', 'Erreur inconnue')}"
                         )
 

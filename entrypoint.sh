@@ -7,4 +7,4 @@ uvicorn api.app:app --host 0.0.0.0 --port 8000 &
 sleep 3
 
 # 3. Start Streamlit frontend in the foreground on port 8501
-streamlit run app_ui.py --server.port=8501 --server.address=0.0.0.0
+streamlit run /app/api/app_ui.py --server.port=8501 --server.address=0.0.0.0

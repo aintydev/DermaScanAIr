@@ -21,10 +21,10 @@ python main.py
 
 # DOCKERFILE
 ## Build
-docker build -t isic-mlops-app .
+docker build -t dermascanair-app .
 
 ## Run the container
-docker run -p 8000:8000 -p 8501:8501 isic-mlops-app
+docker run -p 8000:8000 -p 8501:8501 dermascanair-app
 
 ## http://localhost:8501
 ```
