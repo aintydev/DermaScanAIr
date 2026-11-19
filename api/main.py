@@ -1,13 +1,17 @@
 from io import BytesIO
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from contextlib import asynccontextmanager
 from PIL import Image
+
 import torch
 import torch.nn as nn
 from torchvision import transforms
 from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
 
+from api.schemas import ImageResponse
 from src.train import detecter_materiel, val_transform
-from src.models import get_binary_model
+from api.models.models import get_model
+from api.models.models import load_image_model, predict_image
 
 # from src.constants import best_model_path
 
@@ -19,34 +23,25 @@ app = FastAPI(
         " de lésions cutanées (Bloc 05 - RNCP38616)."
     ),
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 # 2. Configuration du périphérique (CPU pour l'inférence en API par défaut)
 DEVICE, PROFIL_AUTO, MATERIEL = detecter_materiel()
 
-
-# 3. Fonction pour reconstruire l'architecture du modèle
-# model = get_binary_model(num_classes=1, freeze_backbone=False)
-# model.load_state_dict(torch.load("best_binary_model.pth", map_location=DEVICE))
-# model.eval()
-
-
 # 4. Chargement global du modèle au démarrage de l'API (évite de le recharger à chaque requête)
 MODEL_PATH = "/app/models/best_binary_model.pth"
-model = get_binary_model(num_classes=1, freeze_backbone=True).to(DEVICE)
+model = get_model(num_classes=1, freeze_backbone=True).to(DEVICE)
 
-try:
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
     model.to(DEVICE)
     model.eval()
     print(
         f"✅ Modèle chargé avec succès depuis {MODEL_PATH} sur le périphérique"
         f" {DEVICE}."
-    )
-except Exception as e:
-    print(
-        f"⚠️ Attention : Impossible de charger le modèle ({e}). Assurez-vous que"
-        f" '{MODEL_PATH}' existe."
     )
 
 
@@ -62,7 +57,7 @@ def home():
 
 
 # 6. Route principale de prédiction
-@app.post("/predict")
+@app.post("/predict", response_model=ImageResponse)
 async def predict_lesion(file: UploadFile = File(...)):
     # Vérification du type de fichier
     if not file.content_type.startswith("image/"):
@@ -76,24 +71,8 @@ async def predict_lesion(file: UploadFile = File(...)):
         contents = await file.read()
         image = Image.open(BytesIO(contents)).convert("RGB")
 
-        # Application des transformations PyTorch
-        input_tensor = val_transform(image).unsqueeze(0).to(DEVICE)
-
-        # Inférence avec le modèle PyTorch
-        with torch.no_grad():
-            output = model(input_tensor)
-            probability = torch.sigmoid(output).item()  # Probabilité entre 0 et 1
-
-        # Décision binaire (Seuil à 0.5)
-        predicted_class = "Malin" if probability >= 0.5 else "Bénin"
-
-        # Réponse JSON renvoyée au client
-        return {
-            "filename": file.filename,
-            "prediction": predicted_class,
-            "probability_malignant": round(probability, 4),
-            "probability_benign": round(1.0 - probability, 4),
-        }
+        result = predict_image(model=model, image_bytes=image, device=DEVICE)
+        return ImageResponse(**result)
 
     except Exception as e:
         raise HTTPException(

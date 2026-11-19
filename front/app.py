@@ -68,9 +68,6 @@ if uploaded_file is not None:
                     # Envoi de la requête à l'API FastAPI
                     response = requests.post(API_URL, files=file)
 
-                    print("coucou 2")
-                    print(response)
-
                     if response.status_code == 200:
                         result = response.json()
                         prediction = result["prediction"]

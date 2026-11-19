@@ -29,7 +29,6 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  # S'assurer que le path utilise l'environnement virtuel par défaut
 ENV PATH="/app/.venv/bin:$PATH"
 
-# Copy the rest of your project code (src/, api/, notebooks/, weights/, app_ui.py, etc.)
 COPY entrypoint.sh .
 
 # Make the entrypoint script executable
@@ -40,6 +39,7 @@ COPY src/ ./src/
 COPY api/ ./api/
 COPY models/ ./models/
 COPY assets/ ./assets/
+COPY front/ ./front/
 
 # Définir le chemin de recherche Python (très important pour éviter le ModuleNotFoundError)
 ENV PYTHONPATH=/app

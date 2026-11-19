@@ -3,8 +3,6 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torchvision import transforms
-from torchvision.models import efficientnet_b0, EfficientNet_B0_Weights
 from torch.utils.tensorboard import SummaryWriter
 from torch.utils.data import DataLoader
 
@@ -14,7 +12,7 @@ from tqdm import tqdm
 
 # Importations depuis vos modules personnalisés
 from src.dataset import BinaryDataset, load_data_splitted, get_sous_ensemble
-from src.models import get_binary_model
+from api.models.models import get_model
 from src.constants import (
     IMG_SIZE,
     RANDOM_STATE,
@@ -51,27 +49,6 @@ def fixer_seed(seed=RANDOM_STATE):
 
 
 DEVICE, PROFIL_AUTO, MATERIEL = detecter_materiel()
-
-# Transformations pour le train (avec Data Augmentation) et la validation
-train_transform = transforms.Compose(
-    [
-        transforms.Resize((IMG_SIZE, IMG_SIZE)),
-        transforms.RandomHorizontalFlip(p=0.5),
-        transforms.RandomVerticalFlip(p=0.5),
-        transforms.RandomRotation(degrees=15),
-        transforms.ColorJitter(brightness=0.1, contrast=0.1),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-    ]
-)
-
-val_transform = transforms.Compose(
-    [
-        transforms.Resize((IMG_SIZE, IMG_SIZE)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-    ]
-)
 
 
 def train_one_epoch(model, dataloader, criterion, optimizer, device):
