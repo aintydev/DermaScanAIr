@@ -11,12 +11,15 @@ from sklearn.metrics import roc_auc_score
 from tqdm import tqdm
 
 # Importations depuis vos modules personnalisés
-from dermascanair.dataset import BinaryDataset, load_data_splitted, get_sous_ensemble
+from src.dermascanair.dataset import (
+    BinaryDataset,
+    load_data_splitted,
+    get_sous_ensemble,
+)
 from api.preprocess.images import val_transform, train_transform
 from api.model.models import get_models
-from dermascanair.constants import (
+from src.dermascanair.constants import (
     RANDOM_STATE,
-    best_model_path,
     best_model_full_path,
     images_path,
     df_splits_path,
