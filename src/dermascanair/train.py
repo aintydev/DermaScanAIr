@@ -13,7 +13,7 @@ from tqdm import tqdm
 # Importations depuis vos modules personnalisés
 from dermascanair.dataset import BinaryDataset, load_data_splitted, get_sous_ensemble
 from api.preprocess.images import val_transform, train_transform
-from api.model.models import load_model
+from api.model.models import get_models
 from dermascanair.constants import (
     RANDOM_STATE,
     best_model_path,
@@ -383,7 +383,7 @@ def train(
 
     # --- 5. INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
     # Phase 1 : Backbone gelé (Linear Probing)
-    model = load_model(num_classes=1, freeze_backbone=True).to(device)
+    model = get_models(num_classes=1, freeze_backbone=True).to(device)
 
     optimizer = optim.AdamW(
         filter(lambda p: p.requires_grad, model.parameters()),
