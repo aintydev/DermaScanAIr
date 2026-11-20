@@ -72,6 +72,53 @@ class BinaryDataset(Dataset):
         return image, label_tensor
 
 
+class MultiDataset(Dataset):
+    def __init__(self, df, img_dir, transform=None, target_col="target"):
+        """
+        Dataset personnalisé pour la classification multi-classes d'images.
+
+        Args:
+            df (pd.DataFrame): DataFrame contenant les métadonnées (colonnes 'image' et target_col).
+            img_dir (str): Répertoire racine contenant les images.
+            transform (callable, optional): Transformations PyTorch à appliquer sur l'image.
+            target_col (str): Nom de la colonne contenant le label de classe (0 à 7).
+        """
+        self.df = df.reset_index(drop=True)
+        self.img_dir = img_dir
+        self.transform = transform
+        self.target_col = target_col
+
+    def __len__(self):
+        return len(self.df)
+
+    def __getitem__(self, idx):
+        row = self.df.iloc[idx]
+
+        # Reconstruction du nom de l'image (extension .jpg supposée par défaut)
+        img_name = row["image"]
+        if not img_name.endswith(".jpg"):
+            img_name = f"{img_name}.jpg"
+
+        img_path = os.path.join(self.img_dir, img_name)
+
+        # Chargement de l'image
+        try:
+            image = Image.open(img_path).convert("RGB")
+        except Exception as e:
+            raise FileNotFoundError(
+                f"Impossible de charger l'image : {img_path}. Erreur : {e}"
+            )
+
+        # Application des transformations
+        if self.transform:
+            image = self.transform(image)
+
+        # Extraction du label
+        label = int(row[self.target_col])
+
+        return image, torch.tensor(label, dtype=torch.long)
+
+
 def get_sous_ensemble(df, target_col="target", n_per_class=500, random_state=42):
     """Extrait un sous-ensemble aléatoire du DataFrame avec un nombre
 
