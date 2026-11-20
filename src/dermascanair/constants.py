@@ -18,13 +18,14 @@ best_model_full_path = models_path / "best_binary_model_full.pth"
 ### constantes
 RANDOM_STATE = 42
 DIAG_COLS = ["MEL", "NV", "BCC", "AK", "BKL", "DF", "VASC", "SCC"]
+DIAG_MALIN = ["MEL", "BCC", "AK", "SCC"]
+CLASSE_MALIGNES = [0, 2, 3, 7]
 DIAG_BM = ["BENIN", "MALIN"]
 
 FEATURES_NUM = ["age_approx"]
 FEATURES_CAT = ["sex", "anatom_site_general"]
 FEATURES = FEATURES_NUM + FEATURES_CAT
 
-CLASSE_MALIGNES = [0, 2, 3, 7]
 N_CLASSES = len(DIAG_BM)  # nombre de classes en sortie
 
 # HYPERPARAMÈTRES
@@ -37,14 +38,14 @@ IMG_SIZE = 224
 
 ## Mapping des classes en français
 CLASSE_FR_PATIENT = {
-    "MEL": "Mélanome (Malin - Danger élevé)",
-    "NV": "Grain de beauté(Bénin)",
-    "BCC": "Cancer basocellulaire (Malin)",
-    "AK": "Kératose actinique (Malin - précancéreux)",
-    "BKL": "Lésion cutanée bénigne (Bénin)",
-    "DF": "Dermatofibrome (Bénin)",
-    "VASC": "Lésion vasculaire (Bénin)",
-    "SCC": "Cancer épidermoïde (Malin)",
+    "MEL": "Mélanome",
+    "NV": "Grain de beauté",
+    "BCC": "Cancer basocellulaire",
+    "AK": "Kératose actinique",
+    "BKL": "Lésion cutanée bénigne",
+    "DF": "Dermatofibrome",
+    "VASC": "Lésion vasculaire",
+    "SCC": "Cancer épidermoïde",
 }
 
 ## mapping des localisations anatomiques en français

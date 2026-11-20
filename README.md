@@ -26,5 +26,12 @@ docker build -t dermascanair-app .
 ## Run the container
 docker run -p 8000:8000 -p 8501:8501 dermascanair-app
 
+## Avec docker-compose
+### après une modification
+docker compose down
+docker compose build
+docker compose up -d
+
+
 ## http://localhost:8501
 ```

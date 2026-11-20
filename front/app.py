@@ -1,7 +1,15 @@
 from pathlib import Path
 import requests
 import streamlit as st
+import pandas as pd
 from PIL import Image
+
+from src.dermascanair.constants import (
+    CLASSE_MALIGNES,
+    CLASSE_FR_PATIENT,
+    DIAG_COLS,
+    DIAG_MALIN,
+)
 
 # Configuration de la page Streamlit
 st.set_page_config(
@@ -34,6 +42,13 @@ uploaded_file = st.file_uploader(
     "Téléchargez une image de grain de beauté ou de lésion (JPG, JPEG, PNG)",
     type=["jpg", "jpeg", "png"],
 )
+
+
+def type_lesion(classe):
+    if "Malin" in classe or "précancéreux" in classe:
+        return "Malin"
+    return "Bénin"
+
 
 if uploaded_file is not None:
     tab1, tab2 = st.tabs(["Prédiction binaire", "Prédiction multiclasses"])
@@ -152,28 +167,62 @@ if uploaded_file is not None:
 
                             if response.status_code == 200:
                                 result = response.json()
-                                prediction = result["prediction"]
-                                prob_malignant = result["probability_malignant"]
-                                prob_benign = result["probability_benign"]
+                                predicted_class = result["predicted_class"]
+                                predicted_class_index = result["predicted_class_index"]
+                                confidence = result["confidence"]
+                                probabilities = result["probabilities"]
 
-                                # Affichage visuel conditionnel selon le diagnostic
-                                if prediction == "Malin":
+                                # si predicted_class est dans la liste CLASSE_MALIGNES
+                                if predicted_class_index in CLASSE_MALIGNES:
                                     st.error(
-                                        f"🚨 Diagnostic : **{prediction}**"
+                                        f"🚨 Diagnostic : {CLASSE_FR_PATIENT[predicted_class]}"
+                                        f" Prediction: **{confidence * 100:.2f}%**"
                                     )  # Alerte rouge pour le cas malin
                                 else:
                                     st.success(
-                                        f"✅ Diagnostic : **{prediction}**"
+                                        f"✅ Diagnostic : {CLASSE_FR_PATIENT[predicted_class]}"
+                                        f" Prediction: **{confidence * 100:.2f}%**"
                                     )  # Vert pour le cas bénin
 
-                                # Affichage des métriques de probabilité
-                                st.metric(
-                                    label="Score de Malignité",
-                                    value=f"{prob_malignant * 100:.2f}%",
-                                )
-                                st.metric(
-                                    label="Score de Bénignité",
-                                    value=f"{prob_benign * 100:.2f}%",
+                                data_list = []
+                                for classe, prob in probabilities.items():
+                                    print(
+                                        f" {CLASSE_FR_PATIENT[classe]}: {prob * 100:.2f}%"
+                                    )
+                                    # Alimenter la liste temporaire
+                                    data_list.append(
+                                        {
+                                            "classe": CLASSE_FR_PATIENT[classe],
+                                            "confiance": round(prob * 100, 2),
+                                            "type": (
+                                                "Malin"
+                                                if classe in DIAG_MALIN
+                                                else "Bénin"
+                                            ),
+                                        }
+                                    )
+
+                                # Création du DataFrame d'un seul coup
+                                df = pd.DataFrame(data_list)
+
+                                # Tri décroissant
+                                df = df.sort_values(
+                                    by="confiance", ascending=False
+                                ).reset_index(drop=True)
+
+                                st.dataframe(
+                                    df,
+                                    column_config={
+                                        "classe": st.column_config.TextColumn("Classe"),
+                                        "type": st.column_config.TextColumn("Type"),
+                                        "confiance": st.column_config.ProgressColumn(
+                                            "Confiance (%)",
+                                            min_value=0,
+                                            max_value=100,
+                                            format="%.2f%%",
+                                        ),
+                                    },
+                                    use_container_width=True,
                                 )
 
                                 st.warning(

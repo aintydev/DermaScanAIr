@@ -59,7 +59,7 @@ def get_models(
 
 
 def load_binaryclass_model(device):
-    MODEL_PATH = "/app/models/best_binary_model_500.pth"
+    MODEL_PATH = "/app/models/best_binary_model_full.pth"
     model = get_models(num_classes=1, freeze_backbone=True).to(device)
     model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
     model.to(device)
