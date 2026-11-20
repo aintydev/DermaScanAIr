@@ -44,8 +44,8 @@ COPY front/ ./front/
 # Définir le chemin de recherche Python (très important pour éviter le ModuleNotFoundError)
 ENV PYTHONPATH=/app
 
-# Expose ports for FastAPI (8000) and Streamlit (8501)
-EXPOSE 8000 8501
+# Expose ports for FastAPI (8000) 
+EXPOSE 8000 
 
 # Set the entrypoint to run our orchestration script
-ENTRYPOINT ["./entrypoint.sh"]
+CMD ["uv", "run", "uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]

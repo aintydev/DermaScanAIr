@@ -11,12 +11,13 @@ from sklearn.metrics import roc_auc_score
 from tqdm import tqdm
 
 # Importations depuis vos modules personnalisés
-from src.dataset import BinaryDataset, load_data_splitted, get_sous_ensemble
-from api.models.models import get_model
-from src.constants import (
-    IMG_SIZE,
+from dermascanair.dataset import BinaryDataset, load_data_splitted, get_sous_ensemble
+from api.preprocess.images import val_transform, train_transform
+from api.model.models import load_model
+from dermascanair.constants import (
     RANDOM_STATE,
     best_model_path,
+    best_model_full_path,
     images_path,
     df_splits_path,
     splits_path,
@@ -51,13 +52,16 @@ def fixer_seed(seed=RANDOM_STATE):
 DEVICE, PROFIL_AUTO, MATERIEL = detecter_materiel()
 
 
-def train_one_epoch(model, dataloader, criterion, optimizer, device):
+def train_one_epoch(num_classes, model, dataloader, criterion, optimizer, device):
     model.train()
     running_loss = 0.0
 
     for images, labels in tqdm(dataloader, desc="Entraînement"):
         images = images.to(device)
-        labels = labels.to(device).unsqueeze(1)  # [Batch_size, 1]
+        if num_classes == 1:
+            labels = labels.to(device).unsqueeze(1)  # [Batch_size, 1]
+        else:
+            labels = labels.to(device).long()
 
         optimizer.zero_grad()
         outputs = model(images)
@@ -70,7 +74,7 @@ def train_one_epoch(model, dataloader, criterion, optimizer, device):
     return running_loss / len(dataloader.dataset)
 
 
-def evaluate(model, dataloader, criterion, device):
+def evaluate(num_classes, model, dataloader, criterion, device):
     model.eval()
     running_loss = 0.0
     all_preds = []
@@ -79,7 +83,10 @@ def evaluate(model, dataloader, criterion, device):
     with torch.no_grad():
         for images, labels in tqdm(dataloader, desc="Validation"):
             images = images.to(device)
-            labels = labels.to(device).unsqueeze(1)
+            if num_classes == 1:
+                labels = labels.to(device).unsqueeze(1)
+            else:
+                labels = labels.to(device).long()
 
             outputs = model(images)
             loss = criterion(outputs, labels)
@@ -87,21 +94,35 @@ def evaluate(model, dataloader, criterion, device):
             running_loss += loss.item() * images.size(0)
 
             # Application de la sigmoïde pour obtenir des probabilités entre 0 et 1
-            preds = torch.sigmoid(outputs)
-            all_preds.extend(preds.cpu().numpy())
-            all_labels.extend(labels.cpu().numpy())
+            if num_classes == 1:
+                preds = torch.sigmoid(outputs)
+                all_preds.extend(preds.cpu().numpy())
+                all_labels.extend(labels.cpu().numpy())
+            else:
+                preds = torch.softmax(outputs, dim=1)
+                all_preds.append(preds.cpu().numpy())
+                all_labels.append(labels.cpu().numpy())
 
     epoch_loss = running_loss / len(dataloader.dataset)
-    all_preds = np.array(all_preds)
-    all_labels = np.array(all_labels)
+    if num_classes == 1:
+        preds_arr = np.array(all_preds)
+        labels_arr = np.array(all_labels)
+    else:
+        preds_arr = np.concatenate(all_preds, axis=0)
+        labels_arr = np.concatenate(all_labels, axis=0)
 
     # Calcul de l'AUC-ROC (métrique clé en médical)
     try:
-        auc = roc_auc_score(all_labels, all_preds)
+        if num_classes == 1:
+            auc = roc_auc_score(labels_arr, preds_arr)
+        else:
+            auc = roc_auc_score(
+                labels_arr, preds_arr, multi_class="ovr", average="macro"
+            )
     except:
         auc = 0.0
 
-    return epoch_loss, auc, all_preds, all_labels
+    return epoch_loss, auc, preds_arr, labels_arr
 
 
 class EarlyStopping:
@@ -143,7 +164,48 @@ class EarlyStopping:
                 self.early_stop = True
 
 
+def build_criterion(
+    labels: np.ndarray | torch.Tensor,
+    num_classes: int = 1,
+    device: str | torch.device = "cpu",
+    use_class_weights: bool = True,
+) -> nn.Module:
+    """Instancie la fonction de perte adaptée :
+
+    - num_classes == 1 : BCEWithLogitsLoss (avec pos_weight optionnel)
+    - num_classes > 1  : CrossEntropyLoss (avec weight par classe optionnel)
+    """
+    if isinstance(labels, torch.Tensor):
+        labels_np = labels.detach().cpu().numpy()
+    else:
+        labels_np = np.asarray(labels)
+
+    labels_int = labels_np.astype(np.int64).flatten()
+
+    # --- Cas 1 : Classification binaire ---
+    if num_classes == 1:
+        if not use_class_weights:
+            return nn.BCEWithLogitsLoss()
+
+        num_negatives = np.sum(labels_int == 0)
+        num_positives = np.sum(labels_int == 1)
+        pos_weight_val = num_negatives / max(num_positives, 1)
+        pos_weight = torch.tensor([pos_weight_val], dtype=torch.float32, device=device)
+        return nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+
+    # --- Cas 2 : Classification multi-classe ---
+    if not use_class_weights:
+        return nn.CrossEntropyLoss()
+
+    counts = np.bincount(labels_int, minlength=num_classes)
+    safe_counts = np.maximum(counts, 1)
+    weights = counts.sum() / (num_classes * safe_counts)
+    weight_tensor = torch.tensor(weights, dtype=torch.float32, device=device)
+    return nn.CrossEntropyLoss(weight=weight_tensor)
+
+
 def train_full_model(
+    num_classes,
     model,
     train_loader,
     val_loader,
@@ -177,11 +239,13 @@ def train_full_model(
 
         # --- 4. PHASE D'ENTRAÎNEMENT ---
         train_epoch_loss = train_one_epoch(
-            model, train_loader, criterion, optimizer, device
+            num_classes, model, train_loader, criterion, optimizer, device
         )
 
         # --- 5. PHASE DE VALIDATION ---
-        val_epoch_loss, val_auc, _, _ = evaluate(model, val_loader, criterion, device)
+        val_epoch_loss, val_auc, _, _ = evaluate(
+            num_classes, model, val_loader, criterion, device
+        )
 
         # Enregistrement des métriques dans l'historique
         history["train_loss"].append(train_epoch_loss)
@@ -229,10 +293,16 @@ def train_full_model(
     return history
 
 
-def train(models_path, subset):
-    print(f"🚀 Utilisation du périphérique : {DEVICE}")
+def train(
+    num_classes: int = 1,
+    device: str | torch.device = "cpu",
+    use_class_weights: bool = True,
+    models_path: str = str(best_model_full_path),
+    subset: int = 500,
+):
+    print(f"🚀 Utilisation du périphérique : {device}")
 
-    utiliser_pin_memory = DEVICE == "cuda"
+    utiliser_pin_memory = device == "cuda"
 
     # --- 2. CHARGEMENT DES DATAFRAMES ---
     # (Exemple : vos dataframes sauvegardés à la fin du Bloc 03)
@@ -295,16 +365,26 @@ def train(models_path, subset):
     )
 
     # --- 4. GESTION DU DÉSÉQUILIBRE DE CLASSES ---
-    num_negatives = (df_train["target"] == 0).sum()
-    num_positives = (df_train["target"] == 1).sum()
-    pos_weight_value = num_negatives / max(num_positives, 1)
-    pos_weight = torch.tensor([pos_weight_value], dtype=torch.float32).to(DEVICE)
-    print(f"⚖️ Gestion du déséquilibre : pos_weight = {pos_weight_value:.2f}")
+    criterion = nn.BCEWithLogitsLoss()
+    if num_classes == 1:
+        criterion = build_criterion(
+            labels=df_train["target_mal"].to_numpy(),
+            num_classes=1,
+            device=DEVICE,
+            use_class_weights=use_class_weights,
+        )
+    else:
+        criterion = build_criterion(
+            labels=df_train["target"].to_numpy(),
+            num_classes=8,
+            device=DEVICE,
+            use_class_weights=use_class_weights,
+        )
 
     # --- 5. INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
     # Phase 1 : Backbone gelé (Linear Probing)
-    model = get_binary_model(num_classes=1, freeze_backbone=True).to(DEVICE)
-    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+    model = load_model(num_classes=1, freeze_backbone=True).to(device)
+
     optimizer = optim.AdamW(
         filter(lambda p: p.requires_grad, model.parameters()),
         lr=LR,
@@ -312,12 +392,13 @@ def train(models_path, subset):
     )
 
     train_full_model(
+        num_classes=1,
         model=model,
         train_loader=train_loader,
         val_loader=val_loader,
         criterion=criterion,
         optimizer=optimizer,
-        device=DEVICE,
+        device=device,
         epochs=EPOCHS_P1,  # 3 à 5 époques suffisent pour la phase 1
         patience=2,
         model_save_path=models_path,
@@ -325,7 +406,7 @@ def train(models_path, subset):
 
     # Phase 2 : Fine Tuning
     # 1. Charger le meilleur modèle de la Phase 1
-    model.load_state_dict(torch.load(models_path, map_location=DEVICE))
+    model.load_state_dict(torch.load(models_path, map_location=device))
 
     # DÉGELER TOUTES LES COUCHES DU MODÈLE
     for param in model.parameters():
@@ -337,12 +418,13 @@ def train(models_path, subset):
     optimizer = optim.AdamW(model.parameters(), lr=LR_LOW, weight_decay=1e-4)
 
     train_full_model(
+        num_classes=8,
         model=model,
         train_loader=train_loader,
         val_loader=val_loader,
         criterion=criterion,
         optimizer=optimizer,
-        device=DEVICE,
+        device=device,
         epochs=EPOCHS_P2,  # Un peu plus d'époques pour converger finement
         patience=3,  # Early stopping pour s'arrêter au meilleur moment
         model_save_path=models_path,  # Met à jour le meilleur modèle global
@@ -350,4 +432,10 @@ def train(models_path, subset):
 
 
 if __name__ == "__main__":
-    train(models_path=str(best_model_path), subset=50)
+    train(
+        num_classes=1,
+        device=DEVICE,
+        use_class_weights=True,
+        models_path=str(best_model_full_path),
+        subset=500,
+    )

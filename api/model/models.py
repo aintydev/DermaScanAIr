@@ -3,9 +3,15 @@ import torch.nn as nn
 from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
 
 from api.preprocess.images import val_transform
+from api.schemas import BinaryclassResponse, MulticlasseResponse
 
 
-def get_model(num_classes=1, freeze_backbone=True, pretrained=True):
+def get_models(
+    num_classes: int = 8,
+    freeze_backbone: bool = True,
+    pretrained: bool = True,
+    dropout_p: float = 0.3,
+) -> nn.Module:
     """Instancie un modèle EfficientNet-B0 adapté pour le dataset ISIC 2019.
 
     Args:
@@ -39,12 +45,12 @@ def get_model(num_classes=1, freeze_backbone=True, pretrained=True):
     if num_classes == 1:
         # Classification Binaire : 1 seule sortie (logit) avec BCEWithLogitsLoss
         model.classifier[1] = nn.Sequential(
-            nn.Dropout(p=0.3, inplace=True), nn.Linear(in_features, 1)
+            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, 1)
         )
     else:
         # Classification Multi-classe (ex: 8 classes ISIC 2019) avec CrossEntropyLoss
         model.classifier[1] = nn.Sequential(
-            nn.Dropout(p=0.3, inplace=True),
+            nn.Dropout(p=dropout_p, inplace=True),
             nn.Linear(in_features, num_classes),
         )
 
@@ -52,7 +58,27 @@ def get_model(num_classes=1, freeze_backbone=True, pretrained=True):
     return model
 
 
-def predict_image(model, image: bytes, device) -> dict:
+def load_binaryclass_model(device):
+    MODEL_PATH = "/app/models/best_binary_model_500.pth"
+    model = get_models(num_classes=1, freeze_backbone=True).to(device)
+    model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
+    model.to(device)
+    model.eval()
+    print("Modèle image chargé.")
+    return model
+
+
+def load_multiclass_model(device):
+    MODEL_PATH = "/app/models/best_binary_model_full.pth"
+    model = get_models(num_classes=8, freeze_backbone=True).to(device)
+    model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
+    model.to(device)
+    model.eval()
+    print("Modèle image chargé.")
+    return model
+
+
+def predict_binaryclass(model, image, device) -> BinaryclassResponse:
     # Application des transformations PyTorch
     input_tensor = val_transform(image).unsqueeze(0).to(device)
 
@@ -65,8 +91,41 @@ def predict_image(model, image: bytes, device) -> dict:
     predicted_class = "Malin" if probability >= 0.5 else "Bénin"
 
     # Réponse JSON renvoyée au client
-    return {
-        "prediction": predicted_class,
-        "probability_malignant": round(probability, 4),
-        "probability_benign": round(1.0 - probability, 4),
+    return BinaryclassResponse(
+        prediction=predicted_class,
+        probability_malignant=round(probability, 4),
+        probability_benign=round(1.0 - probability, 4),
+    )
+
+
+def predict_multiclass(
+    model,
+    image,
+    class_names,
+    device,
+) -> MulticlasseResponse:
+    model.eval()
+    input_tensor = val_transform(image).unsqueeze(0)
+    input_tensor = input_tensor.to(device)
+
+    with torch.no_grad():
+        logits = model(input_tensor)  # Forme : [1, num_classes]
+        probs = torch.softmax(logits, dim=1).squeeze(0)  # Forme : [num_classes]
+
+    # Classe la plus probable
+    pred_idx = int(torch.argmax(probs).item())
+    pred_class = class_names[pred_idx]
+    pred_confidence = round(float(probs[pred_idx].item()), 4)
+
+    # Probabilités pour chacune des classes (triées ou dans l'ordre des classes)
+    probs_dict = {
+        class_name: round(float(probs[i].item()), 4)
+        for i, class_name in enumerate(class_names)
     }
+
+    return MulticlasseResponse(
+        predicted_class=pred_class,
+        predicted_class_index=pred_idx,
+        confidence=pred_confidence,
+        probabilities=probs_dict,
+    )

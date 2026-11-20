@@ -1,5 +1,5 @@
 from torchvision import transforms
-from src.constants import IMG_SIZE
+from dermascanair.constants import IMG_SIZE
 
 # Transformations pour le train (avec Data Augmentation) et la validation
 train_transform = transforms.Compose(

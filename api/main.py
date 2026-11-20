@@ -4,16 +4,16 @@ from contextlib import asynccontextmanager
 from PIL import Image
 
 import torch
-import torch.nn as nn
-from torchvision import transforms
-from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
 
-from api.schemas import ImageResponse
-from src.train import detecter_materiel, val_transform
-from api.models.models import get_model
-from api.models.models import load_image_model, predict_image
-
-# from src.constants import best_model_path
+from api.schemas import BinaryclassResponse, MulticlasseResponse
+from dermascanair.train import detecter_materiel
+from api.model.models import (
+    load_multiclass_model,
+    load_binaryclass_model,
+    predict_binaryclass,
+    predict_multiclass,
+)
+from src.dermascanair.constants import DIAG_COLS
 
 # 1. Initialisation de l'application FastAPI
 app = FastAPI(
@@ -29,20 +29,14 @@ app = FastAPI(
 # 2. Configuration du périphérique (CPU pour l'inférence en API par défaut)
 DEVICE, PROFIL_AUTO, MATERIEL = detecter_materiel()
 
-# 4. Chargement global du modèle au démarrage de l'API (évite de le recharger à chaque requête)
-MODEL_PATH = "/app/models/best_binary_model.pth"
-model = get_model(num_classes=1, freeze_backbone=True).to(DEVICE)
+models = {}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
-    model.to(DEVICE)
-    model.eval()
-    print(
-        f"✅ Modèle chargé avec succès depuis {MODEL_PATH} sur le périphérique"
-        f" {DEVICE}."
-    )
+    models["binaryclass"] = load_binaryclass_model(DEVICE)
+    models["multiclass"] = load_multiclass_model(DEVICE)
+    yield
 
 
 # 5. Route de test (Health Check)
@@ -57,8 +51,8 @@ def home():
 
 
 # 6. Route principale de prédiction
-@app.post("/predict", response_model=ImageResponse)
-async def predict_lesion(file: UploadFile = File(...)):
+@app.post("/predict/binaire", response_model=BinaryclassResponse)
+async def predict_binary_route(file: UploadFile = File(...)):
     # Vérification du type de fichier
     if not file.content_type.startswith("image/"):
         raise HTTPException(
@@ -71,8 +65,40 @@ async def predict_lesion(file: UploadFile = File(...)):
         contents = await file.read()
         image = Image.open(BytesIO(contents)).convert("RGB")
 
-        result = predict_image(model=model, image_bytes=image, device=DEVICE)
-        return ImageResponse(**result)
+        result = predict_binaryclass(
+            model=models["binaryclass"], image=image, device=DEVICE
+        )
+        return result
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erreur lors du traitement de l'image : {str(e)}",
+        )
+
+
+# 6. Route principale de prédiction
+@app.post("/predict/multi", response_model=MulticlasseResponse)
+async def predict_multiclass_route(file: UploadFile = File(...)):
+    # Vérification du type de fichier
+    if not file.content_type.startswith("image/"):
+        raise HTTPException(
+            status_code=400,
+            detail="Le fichier fourni n'est pas une image valide.",
+        )
+
+    try:
+        # Lecture de l'image reçue en flux binaire
+        contents = await file.read()
+        image = Image.open(BytesIO(contents)).convert("RGB")
+        result = predict_multiclass(
+            model=models["multiclass"],
+            image=image,
+            class_names=DIAG_COLS,
+            device=DEVICE,
+        )
+
+        return result
 
     except Exception as e:
         raise HTTPException(

@@ -12,7 +12,8 @@ metadata_training_path = dataset_path / "raw/ISIC_2019_Training_Metadata.csv"
 df_splits_path = data_processed_path / "df_splits.joblib"
 splits_path = data_processed_path / "splits.joblib"
 splits_images_path = data_processed_path / "split_images.json"
-best_model_path = models_path / "best_binary_model.pth"
+best_model_path = models_path / "best_binary_model_500.pth"
+best_model_full_path = models_path / "best_binary_model_full.pth"
 
 ### constantes
 RANDOM_STATE = 42
