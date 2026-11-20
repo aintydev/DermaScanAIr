@@ -14,7 +14,7 @@ from tqdm import tqdm
 
 # Importations depuis vos modules personnalisés
 from src.dataset import BinaryDataset, load_data_splitted, get_sous_ensemble
-from src.models import get_binary_model
+from src.models import get_multiclass_model
 from src.constants import (
     IMG_SIZE,
     RANDOM_STATE,
@@ -164,6 +164,47 @@ class EarlyStopping:
             )
             if self.counter >= self.patience:
                 self.early_stop = True
+
+
+# Pour palier aux déséquilibres des classes, on pénalise les erreurs sur les classes minoritaires
+def build_criterion(
+    labels: np.ndarray | torch.Tensor,
+    num_classes: int = 1,
+    device: str | torch.device = "cpu",
+    use_class_weights: bool = True,
+) -> nn.Module:
+    """Instancie la fonction de perte adaptée :
+
+    - num_classes == 1 : BCEWithLogitsLoss (avec pos_weight optionnel)
+    - num_classes > 1  : CrossEntropyLoss (avec weight par classe optionnel)
+    """
+    if isinstance(labels, torch.Tensor):
+        labels_np = labels.detach().cpu().numpy()
+    else:
+        labels_np = np.asarray(labels)
+
+    labels_int = labels_np.astype(np.int64).flatten()
+
+    # --- Cas 1 : Classification binaire ---
+    if num_classes == 1:
+        if not use_class_weights:
+            return nn.BCEWithLogitsLoss()
+
+        num_negatives = np.sum(labels_int == 0)
+        num_positives = np.sum(labels_int == 1)
+        pos_weight_val = num_negatives / max(num_positives, 1)
+        pos_weight = torch.tensor([pos_weight_val], dtype=torch.float32, device=device)
+        return nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+
+    # --- Cas 2 : Classification multi-classe ---
+    if not use_class_weights:
+        return nn.CrossEntropyLoss()
+
+    counts = np.bincount(labels_int, minlength=num_classes)
+    safe_counts = np.maximum(counts, 1)
+    weights = counts.sum() / (num_classes * safe_counts)
+    weight_tensor = torch.tensor(weights, dtype=torch.float32, device=device)
+    return nn.CrossEntropyLoss(weight=weight_tensor)
 
 
 def train_full_model(
@@ -326,7 +367,7 @@ def train(models_path, subset):
 
     # --- 5. INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
     # Phase 1 : Backbone gelé (Linear Probing)
-    model = get_binary_model(num_classes=1, freeze_backbone=True).to(DEVICE)
+    model = get_multiclass_model(num_classes=1, freeze_backbone=True).to(DEVICE)
     criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
     optimizer = optim.AdamW(
         filter(lambda p: p.requires_grad, model.parameters()),

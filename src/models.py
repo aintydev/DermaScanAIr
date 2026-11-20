@@ -3,7 +3,12 @@ import torch.nn as nn
 from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
 
 
-def get_binary_model(num_classes=1, freeze_backbone=True, pretrained=True):
+def get_multiclass_model(
+    num_classes: int = 8,
+    freeze_backbone: bool = True,
+    pretrained: bool = True,
+    dropout_p: float = 0.3,
+) -> nn.Module:
     """Instancie un modèle EfficientNet-B0 adapté pour le dataset ISIC 2019.
 
     Args:
@@ -37,12 +42,12 @@ def get_binary_model(num_classes=1, freeze_backbone=True, pretrained=True):
     if num_classes == 1:
         # Classification Binaire : 1 seule sortie (logit) avec BCEWithLogitsLoss
         model.classifier[1] = nn.Sequential(
-            nn.Dropout(p=0.3, inplace=True), nn.Linear(in_features, 1)
+            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, 1)
         )
     else:
         # Classification Multi-classe (ex: 8 classes ISIC 2019) avec CrossEntropyLoss
         model.classifier[1] = nn.Sequential(
-            nn.Dropout(p=0.3, inplace=True),
+            nn.Dropout(p=dropout_p, inplace=True),
             nn.Linear(in_features, num_classes),
         )
 
