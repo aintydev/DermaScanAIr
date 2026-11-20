@@ -222,7 +222,7 @@ def train_full_model(
     """Boucle d'entraînement complète avec suivi, checkpointing et early stopping."""
 
     # 1. Initialisation de TensorBoard (génère un dossier 'runs/')
-    writer = SummaryWriter(log_dir="runs/binary_experiment")
+    writer = SummaryWriter(log_dir="runs/multi_experiment")
 
     # 2. On arrete si on peut
     early_stopping = EarlyStopping(
