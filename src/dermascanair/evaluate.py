@@ -1,11 +1,19 @@
-import torch
+import matplotlib.pyplot as plt
 import numpy as np
+import seaborn as sns
 from sklearn.metrics import (
-    roc_auc_score,
-    classification_report,
     accuracy_score,
+    balanced_accuracy_score,
+    classification_report,
     confusion_matrix,
+    f1_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
 )
+import torch
+
+from src.dermascanair.constants import DIAG_COLS
 
 
 def evaluate_model(model, X_test, y_test, diag, target_names_dict):
@@ -22,10 +30,13 @@ def evaluate_model(model, X_test, y_test, diag, target_names_dict):
     active_names = [target_names_dict[diag[i]] for i in active_labels]
 
     # Calcul spécifique du recall pour la classe MEL
-    mel_index = 0
-    mel_recall = recall_score(y_test, y_pred, labels=[mel_index], average=None)[0]
-    print(f"Recall (Sensibilité) pour la classe MEL : {mel_recall * 100:.2f}%")
-
+    if "MEL" in diag:
+        mel_index = list(diag).index("MEL")
+        if mel_index in active_labels:
+            mel_recall = recall_score(
+                y_test, y_pred, labels=[mel_index], average=None, zero_division=0
+            )[0]
+            print(f"Recall (Sensibilité) pour la classe MEL : {mel_recall * 100:.2f}%")
     print("\nRapport de classification :")
     print(
         classification_report(
@@ -36,7 +47,6 @@ def evaluate_model(model, X_test, y_test, diag, target_names_dict):
             zero_division=0,
         )
     )
-
     cm = confusion_matrix(y_test, y_pred, labels=active_labels)
 
     fig, ax = plt.subplots(figsize=(8, 6))
@@ -82,8 +92,6 @@ def evaluate_model_binaire(model, test_loader, device):
 
     all_preds = np.array(all_preds).flatten()
     all_labels = np.array(all_labels).flatten()
-
-    # Convert probabilities to binary predictions using 0.5 threshold
     binary_preds = (all_preds >= 0.5).astype(int)
 
     # 2. Compute Metrics
@@ -98,7 +106,6 @@ def evaluate_model_binaire(model, test_loader, device):
         )
     )
 
-    # 3. Plotting Confusion Matrix and ROC Curve
     fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 
     # --- Confusion Matrix ---
@@ -130,7 +137,7 @@ def evaluate_model_binaire(model, test_loader, device):
     axes[1].legend(loc="lower right")
 
     plt.tight_layout()
-    plt.show()
+    return fig
 
 
 def evaluate_model_dl(model, test_loader, device):
@@ -170,12 +177,7 @@ def evaluate_model_dl(model, test_loader, device):
     print(f"Test Accuracy : {acc:.4f}\n")
 
     # 3. Récupération des noms de classes
-    try:
-        from src.dermascanair.constants import DIAG_COLS
-
-        target_names = DIAG_COLS
-    except Exception:
-        target_names = [f"Classe {i}" for i in range(all_probs.shape[1])]
+    target_names = DIAG_COLS
 
     # 4. Rapport de classification détaillé
     print("Rapport de classification détaillé :")
