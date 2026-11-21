@@ -14,10 +14,11 @@ from tqdm import tqdm
 from src.dermascanair.dataset import (
     BinaryDataset,
     MultiDataset,
+    TargetedAugmentedDataset,
     load_data_splitted,
     get_sous_ensemble,
 )
-from api.preprocess.images import val_transform, train_transform
+from api.preprocess.images import val_transform, train_transform, strong_train_transform
 from api.model.models import get_models
 from src.dermascanair.constants import (
     RANDOM_STATE,
@@ -30,6 +31,7 @@ from src.dermascanair.constants import (
     BATCH_SIZE,
     EPOCHS_P1,
     EPOCHS_P2,
+    MINORITY_IDX,
 )
 
 
@@ -353,9 +355,14 @@ def train(
             df_test, img_dir=str(images_path), transform=val_transform
         )
     else:
-        train_dataset = MultiDataset(
-            train_subset_df, img_dir=images_path, transform=train_transform
+        train_dataset = TargetedAugmentedDataset(
+            df=train_subset_df,
+            img_dir=images_path,
+            standard_transform=train_transform,
+            strong_transform=strong_train_transform,
+            minority_classes=MINORITY_IDX,
         )
+
         val_dataset = MultiDataset(
             val_subset_df, img_dir=images_path, transform=val_transform
         )

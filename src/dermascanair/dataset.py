@@ -119,6 +119,40 @@ class MultiDataset(Dataset):
         return image, torch.tensor(label, dtype=torch.long)
 
 
+class TargetedAugmentedDataset(Dataset):
+    def __init__(
+        self, df, img_dir, standard_transform, strong_transform, minority_classes
+    ):
+        self.df = df.reset_index(drop=True)
+        self.img_dir = img_dir
+        self.standard_transform = standard_transform
+        self.strong_transform = strong_transform
+        self.minority_classes = (
+            minority_classes  # Liste des indices des classes minoritaires
+        )
+
+    def __len__(self):
+        return len(self.df)
+
+    def __getitem__(self, idx):
+        row = self.df.iloc[idx]
+        img_path = f"{self.img_dir}/{row['image']}.jpg"
+
+        # Chargement de l'image
+        image = Image.open(img_path).convert("RGB")
+        target = int(row["target"])
+
+        # Application ciblée de la transformation
+        if target in self.minority_classes:
+            # Classe minoritaire -> Augmentation forte
+            x = self.strong_transform(image)
+        else:
+            # Classe majoritaire -> Augmentation classique / standard
+            x = self.standard_transform(image)
+
+        return x, torch.tensor(target, dtype=torch.long)
+
+
 def get_sous_ensemble(df, target_col="target", n_per_class=500, random_state=42):
     """Extrait un sous-ensemble aléatoire du DataFrame avec un nombre
 

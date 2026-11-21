@@ -1,6 +1,12 @@
 import torch
 import numpy as np
-from sklearn.metrics import roc_auc_score, classification_report, accuracy_score, confusion_matrix
+from sklearn.metrics import (
+    roc_auc_score,
+    classification_report,
+    accuracy_score,
+    confusion_matrix,
+)
+
 
 def evaluate_model(model, X_test, y_test, diag, target_names_dict):
     """Métriques clés + matrice de confusion. Contexte médical : privilégier
@@ -54,6 +60,7 @@ def evaluate_model(model, X_test, y_test, diag, target_names_dict):
     )
     plt.tight_layout()
     return fig
+
 
 def evaluate_model_binaire(model, test_loader, device):
     model.eval()
@@ -124,7 +131,8 @@ def evaluate_model_binaire(model, test_loader, device):
 
     plt.tight_layout()
     plt.show()
-  
+
+
 def evaluate_model_dl(model, test_loader, device):
     """
     Évalue un modèle de Deep Learning sur un DataLoader de test.
@@ -164,6 +172,7 @@ def evaluate_model_dl(model, test_loader, device):
     # 3. Récupération des noms de classes
     try:
         from src.dermascanair.constants import DIAG_COLS
+
         target_names = DIAG_COLS
     except Exception:
         target_names = [f"Classe {i}" for i in range(all_probs.shape[1])]
@@ -174,5 +183,5 @@ def evaluate_model_dl(model, test_loader, device):
 
     # 5. Calcul de la matrice de confusion
     cm = confusion_matrix(all_labels, all_preds)
-    
+
     return {"auc": auc, "accuracy": acc, "confusion_matrix": cm}

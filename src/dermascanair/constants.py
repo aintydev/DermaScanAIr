@@ -23,6 +23,7 @@ RANDOM_STATE = 42
 DIAG_COLS = ["MEL", "NV", "BCC", "AK", "BKL", "DF", "VASC", "SCC"]
 DIAG_MALIN = ["MEL", "BCC", "AK", "SCC"]
 CLASSE_MALIGNES = [0, 2, 3, 7]
+MINORITY_IDX = [3, 5, 6, 7]
 DIAG_BM = ["BENIN", "MALIN"]
 
 FEATURES_NUM = ["age_approx"]
