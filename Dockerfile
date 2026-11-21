@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Copier uniquement les fichiers de configuration du projet pour profiter du cache Docker
-COPY pyproject.toml uv.lock* ./
+COPY pyproject.toml uv.lock* README.md ./
 
 # Synchroniser et installer les dépendances dans un environnement virtuel local (.venv)
 # L'option --no-install-project évite d'installer le propre code source à cette étape
@@ -45,7 +45,7 @@ COPY front/ ./front/
 ENV PYTHONPATH=/app
 
 # Expose ports for FastAPI (8000) 
-EXPOSE 8000 
+EXPOSE 8000 8501
 
 # Set the entrypoint to run our orchestration script
-CMD ["uv", "run", "uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENTRYPOINT ["./entrypoint.sh"]

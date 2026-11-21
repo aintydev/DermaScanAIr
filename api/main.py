@@ -1,33 +1,20 @@
+from contextlib import asynccontextmanager
 from io import BytesIO
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from contextlib import asynccontextmanager
 from PIL import Image
 
-import torch
-
-from api.schemas import BinaryclassResponse, MulticlasseResponse
-from dermascanair.train import detecter_materiel
 from api.model.models import (
     load_multiclass_model,
     predict_binaryclass,
     predict_multiclass,
 )
+from api.schemas import BinaryclassResponse, MulticlasseResponse
 from src.dermascanair.constants import (
     DIAG_COLS,
-    best_multi_model_full_path,
     best_binary_model_full,
+    best_multi_model_full_path,
 )
-
-# 1. Initialisation de l'application FastAPI
-app = FastAPI(
-    title="ISIC Skin Lesion Classification API",
-    description=(
-        "API de Deep Learning pour la classification binaire (Bénin vs Malin)"
-        " de lésions cutanées (Bloc 05 - RNCP38616)."
-    ),
-    version="1.0.0",
-    lifespan=lifespan,
-)
+from src.dermascanair.train import detecter_materiel
 
 # 2. Configuration du périphérique (CPU pour l'inférence en API par défaut)
 DEVICE, PROFIL_AUTO, MATERIEL = detecter_materiel()
@@ -44,6 +31,18 @@ async def lifespan(app: FastAPI):
         num_classes=8, model_path=best_multi_model_full_path, device=DEVICE
     )
     yield
+    models.clear()
+
+
+app = FastAPI(
+    title="ISIC Skin Lesion Classification API",
+    description=(
+        "API de Deep Learning pour la classification (Binaire et Multiclasses)"
+        " de lésions cutanées (Bloc 05 - RNCP38616)."
+    ),
+    version="1.0.0",
+    lifespan=lifespan,
+)
 
 
 # 5. Route de test (Health Check)
@@ -60,23 +59,18 @@ def home():
 # 6. Route principale de prédiction
 @app.post("/predict/binaire", response_model=BinaryclassResponse)
 async def predict_binary_route(file: UploadFile = File(...)):
-    # Vérification du type de fichier
-    if not file.content_type.startswith("image/"):
+    if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(
             status_code=400,
             detail="Le fichier fourni n'est pas une image valide.",
         )
 
     try:
-        # Lecture de l'image reçue en flux binaire
         contents = await file.read()
         image = Image.open(BytesIO(contents)).convert("RGB")
-
-        result = predict_binaryclass(
+        return predict_binaryclass(
             model=models["binaryclass"], image=image, device=DEVICE
         )
-        return result
-
     except Exception as e:
         raise HTTPException(
             status_code=500,
@@ -87,26 +81,21 @@ async def predict_binary_route(file: UploadFile = File(...)):
 # 6. Route principale de prédiction
 @app.post("/predict/multi", response_model=MulticlasseResponse)
 async def predict_multiclass_route(file: UploadFile = File(...)):
-    # Vérification du type de fichier
-    if not file.content_type.startswith("image/"):
+    if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(
             status_code=400,
             detail="Le fichier fourni n'est pas une image valide.",
         )
 
     try:
-        # Lecture de l'image reçue en flux binaire
         contents = await file.read()
         image = Image.open(BytesIO(contents)).convert("RGB")
-        result = predict_multiclass(
+        return predict_multiclass(
             model=models["multiclass"],
             image=image,
             class_names=DIAG_COLS,
             device=DEVICE,
         )
-
-        return result
-
     except Exception as e:
         raise HTTPException(
             status_code=500,
