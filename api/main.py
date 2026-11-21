@@ -9,11 +9,14 @@ from api.schemas import BinaryclassResponse, MulticlasseResponse
 from dermascanair.train import detecter_materiel
 from api.model.models import (
     load_multiclass_model,
-    load_binaryclass_model,
     predict_binaryclass,
     predict_multiclass,
 )
-from src.dermascanair.constants import DIAG_COLS
+from src.dermascanair.constants import (
+    DIAG_COLS,
+    best_multi_model_full_path,
+    best_binary_model_full,
+)
 
 # 1. Initialisation de l'application FastAPI
 app = FastAPI(
@@ -34,8 +37,12 @@ models = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    models["binaryclass"] = load_binaryclass_model(DEVICE)
-    models["multiclass"] = load_multiclass_model(DEVICE)
+    models["binaryclass"] = load_multiclass_model(
+        num_classes=1, model_path=best_binary_model_full, device=DEVICE
+    )
+    models["multiclass"] = load_multiclass_model(
+        num_classes=8, model_path=best_multi_model_full_path, device=DEVICE
+    )
     yield
 
 

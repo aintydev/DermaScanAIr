@@ -33,10 +33,12 @@ def get_models(
         for param in model.parameters():
             param.requires_grad = False
         print("🔒 [Models] Backbone EfficientNet gelé (Transfer Learning - Phase 1).")
+        print("--------------------     LINEAR PROBING    --------------------------")
     else:
         for param in model.parameters():
             param.requires_grad = True
         print("🔓 [Models] Backbone entièrement dégélé (Fine-Tuning global - Phase 2).")
+        print("--------------------     FINE-TUNING       --------------------------")
 
     # 3. Adaptation de la tête de classification (Classifier Head)
     # EfficientNet possède un bloc séquentiel 'classifier' dont le second élément est la couche Linear.
@@ -58,22 +60,15 @@ def get_models(
     return model
 
 
-def load_binaryclass_model(device):
-    MODEL_PATH = "/app/models/best_binary_model_full.pth"
-    model = get_models(num_classes=1, freeze_backbone=True).to(device)
-    model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
-    model.to(device)
-    model.eval()
-    print("Modèle image chargé.")
-    return model
+def load_multiclass_model(num_classes, model_path, device):
+    model = get_models(num_classes=num_classes, freeze_backbone=True).to(device)
+    try:
+        model.load_state_dict(torch.load(model_path, map_location=device))
+        model.to(device)
+        model.eval()
+    except FileNotFoundError as e:
+        print(f"Erreur de chargement du modèle : {e}")
 
-
-def load_multiclass_model(device):
-    MODEL_PATH = "/app/models/best_binary_model_full.pth"
-    model = get_models(num_classes=8, freeze_backbone=True).to(device)
-    model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
-    model.to(device)
-    model.eval()
     print("Modèle image chargé.")
     return model
 
