@@ -303,6 +303,7 @@ def train(
     use_class_weights: bool = True,
     models_path: str = str(best_model_full_path),
     subset: int = 500,
+    fullset: bool = False,
 ):
     print(f"🚀 Utilisation du périphérique : {device}")
 
@@ -390,21 +391,21 @@ def train(
     if num_classes == 1:
         criterion = build_criterion(
             labels=df_train["target_mal"].to_numpy(),
-            num_classes=1,
+            num_classes=num_classes,
             device=DEVICE,
             use_class_weights=use_class_weights,
         )
     else:
         criterion = build_criterion(
             labels=df_train["target"].to_numpy(),
-            num_classes=8,
+            num_classes=num_classes,
             device=DEVICE,
             use_class_weights=use_class_weights,
         )
 
     # --- 5. INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
     # Phase 1 : Backbone gelé (Linear Probing)
-    model = get_models(num_classes=1, freeze_backbone=True).to(device)
+    model = get_models(num_classes=num_classes, freeze_backbone=True).to(device)
 
     optimizer = optim.AdamW(
         filter(lambda p: p.requires_grad, model.parameters()),
@@ -426,13 +427,15 @@ def train(
     )
 
     # Phase 2 : Fine Tuning
-    # 1. Charger le meilleur modèle de la Phase 1
-    model.load_state_dict(torch.load(models_path, map_location=device))
+    # Charger le meilleur modèle de la Phase 1
+    model = get_models(num_classes=num_classes, freeze_backbone=False).to(device)
 
     # DÉGELER TOUTES LES COUCHES DU MODÈLE
+    model.load_state_dict(torch.load(models_path, map_location=device))
+
+    # S'assurer que TOUT est dégelé
     for param in model.parameters():
         param.requires_grad = True
-    print("🔓 Dégel complet : Le modèle est entièrement ouvert pour le Fine-Tuning.")
 
     # NOUVEL OPTIMISEUR avec un Learning Rate BEAUCOUP PLUS FAIBLE
     # C'est crucial pour ne pas "casser" les poids pré-entraînés avec de trop grosses mises à jour.
