@@ -21,7 +21,7 @@ from api.preprocess.images import val_transform, train_transform
 from api.model.models import get_models
 from src.dermascanair.constants import (
     RANDOM_STATE,
-    best_model_full_path,
+    best_binary_model_500,
     images_path,
     df_splits_path,
     splits_path,
@@ -301,7 +301,7 @@ def train(
     num_classes: int = 1,
     device: str | torch.device = "cpu",
     use_class_weights: bool = True,
-    models_path: str = str(best_model_full_path),
+    models_path: str = str(best_binary_model_500),
     subset: int = 500,
     fullset: bool = False,
 ):
@@ -460,5 +460,5 @@ if __name__ == "__main__":
         num_classes=1,
         device=DEVICE,
         use_class_weights=True,
-        models_path=str(best_model_full_path),
+        models_path=str(best_binary_model_500),
     )
