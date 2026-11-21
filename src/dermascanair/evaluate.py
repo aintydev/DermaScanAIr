@@ -1,17 +1,6 @@
 import torch
 import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
-from sklearn.metrics import (
-    balanced_accuracy_score,
-    classification_report,
-    confusion_matrix,
-    f1_score,
-    recall_score,
-    roc_auc_score,
-    roc_curve,
-)
-
+from sklearn.metrics import roc_auc_score, classification_report, accuracy_score, confusion_matrix
 
 def evaluate_model(model, X_test, y_test, diag, target_names_dict):
     """Métriques clés + matrice de confusion. Contexte médical : privilégier
@@ -66,8 +55,7 @@ def evaluate_model(model, X_test, y_test, diag, target_names_dict):
     plt.tight_layout()
     return fig
 
-
-def evaluate_model_dl(model, test_loader, device):
+def evaluate_model_binaire(model, test_loader, device):
     model.eval()
     all_preds = []
     all_labels = []
@@ -136,3 +124,55 @@ def evaluate_model_dl(model, test_loader, device):
 
     plt.tight_layout()
     plt.show()
+  
+def evaluate_model_dl(model, test_loader, device):
+    """
+    Évalue un modèle de Deep Learning sur un DataLoader de test.
+    Prend en charge l'évaluation multiclasse (8 classes) en calculant l'AUC-ROC en mode OVR
+    et retourne la matrice de confusion ainsi que le rapport de classification.
+    """
+    model.eval()
+    all_labels = []
+    all_probs = []
+
+    with torch.no_grad():
+        for images, labels in test_loader:
+            images = images.to(device)
+            outputs = model(images)
+            probs = torch.softmax(outputs, dim=1)
+
+            all_labels.extend(labels.cpu().numpy())
+            all_probs.extend(probs.cpu().numpy())
+
+    all_labels = np.array(all_labels)
+    all_probs = np.array(all_probs)
+    all_preds = np.argmax(all_probs, axis=1)
+
+    # 1. Calcul de l'AUC-ROC Multiclasse
+    try:
+        auc = roc_auc_score(all_labels, all_probs, multi_class="ovr", average="macro")
+        print("=== ÉVALUATION DU MODÈLE (8 CLASSES) ===")
+        print(f"Test AUC-ROC (Macro OVR) : {auc:.4f}")
+    except Exception as e:
+        print(f"Erreur lors du calcul de l'AUC-ROC : {e}")
+        auc = None
+
+    # 2. Calcul de l'Accuracy
+    acc = accuracy_score(all_labels, all_preds)
+    print(f"Test Accuracy : {acc:.4f}\n")
+
+    # 3. Récupération des noms de classes
+    try:
+        from src.dermascanair.constants import DIAG_COLS
+        target_names = DIAG_COLS
+    except Exception:
+        target_names = [f"Classe {i}" for i in range(all_probs.shape[1])]
+
+    # 4. Rapport de classification détaillé
+    print("Rapport de classification détaillé :")
+    print(classification_report(all_labels, all_preds, target_names=target_names))
+
+    # 5. Calcul de la matrice de confusion
+    cm = confusion_matrix(all_labels, all_preds)
+    
+    return {"auc": auc, "accuracy": acc, "confusion_matrix": cm}
