@@ -7,7 +7,7 @@ services:
     volumes:
       - ./models:/app/models
     environment:
-      MODEL_BINARY_PATH: /app/models/best_multi_model_500.pth
+      MODEL_BINARY_PATH: /app/models/best_binary_model_full.pth
       MODEL_MULTI_PATH: /app/models/best_multi_model_500.pth
     command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
