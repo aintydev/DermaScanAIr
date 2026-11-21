@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from io import BytesIO
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -9,11 +10,7 @@ from api.model.models import (
     predict_multiclass,
 )
 from api.schemas import BinaryclassResponse, MulticlasseResponse
-from src.dermascanair.constants import (
-    DIAG_COLS,
-    best_binary_model_full,
-    best_multi_model_full_path,
-)
+from src.dermascanair.constants import DIAG_COLS
 from src.dermascanair.train import detecter_materiel
 
 # 2. Configuration du périphérique (CPU pour l'inférence en API par défaut)
@@ -24,11 +21,15 @@ models = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+
+    multi_model_path = os.getenv("MODEL_MULTI_PATH")
+    binary_model_path = os.getenv("MODEL_BINARY_PATH")
+
     models["binaryclass"] = load_multiclass_model(
-        num_classes=1, model_path=best_binary_model_full, device=DEVICE
+        num_classes=1, model_path=binary_model_path, device=DEVICE
     )
     models["multiclass"] = load_multiclass_model(
-        num_classes=8, model_path=best_multi_model_full_path, device=DEVICE
+        num_classes=8, model_path=multi_model_path, device=DEVICE
     )
     yield
     models.clear()
