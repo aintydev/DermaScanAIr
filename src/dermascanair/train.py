@@ -13,6 +13,7 @@ from tqdm import tqdm
 # Importations depuis vos modules personnalisés
 from src.dermascanair.dataset import (
     BinaryDataset,
+    MultiDataset,
     load_data_splitted,
     get_sous_ensemble,
 )
@@ -316,6 +317,8 @@ def train(
             df_data["df_test"],
             df_data["df_val"],
         )
+        # supprimer les valeurs null de "anatom_site_general" de df_test, les autres df ont été fait
+        df_test.dropna(subset=["anatom_site_general"], inplace=True)
     except FileNotFoundError:
         print(
             "❌ Erreur : Les dataframes d'entraînement ou de validation sont introuvables."
@@ -324,25 +327,40 @@ def train(
 
     # Instanciation des Datasets
     if subset:
-        df_train = get_sous_ensemble(
+        train_subset_df = get_sous_ensemble(
             df_train, target_col="target_mal", n_per_class=subset
         )
-        df_val = get_sous_ensemble(
+        val_subset_df = get_sous_ensemble(
             df_val, target_col="target_mal", n_per_class=subset // 4
         )
-        df_test = get_sous_ensemble(
+        test_subset_df = get_sous_ensemble(
             df_test, target_col="target_mal", n_per_class=subset // 4
         )
+    else:
+        train_subset_df = df_train
+        val_subset_df = df_val
+        test_subset_df = df_test
 
-    train_dataset = BinaryDataset(
-        df_train, img_dir=str(images_path), transform=train_transform
-    )
-    val_dataset = BinaryDataset(
-        df_val, img_dir=str(images_path), transform=val_transform
-    )
-    test_dataset = BinaryDataset(
-        df_test, img_dir=str(images_path), transform=val_transform
-    )
+    if num_classes == 1:
+        train_dataset = BinaryDataset(
+            df_train, img_dir=str(images_path), transform=train_transform
+        )
+        val_dataset = BinaryDataset(
+            df_val, img_dir=str(images_path), transform=val_transform
+        )
+        test_dataset = BinaryDataset(
+            df_test, img_dir=str(images_path), transform=val_transform
+        )
+    else:
+        train_dataset = MultiDataset(
+            train_subset_df, img_dir=images_path, transform=train_transform
+        )
+        val_dataset = MultiDataset(
+            val_subset_df, img_dir=images_path, transform=val_transform
+        )
+        test_dataset = MultiDataset(
+            test_subset_df, img_dir=images_path, transform=val_transform
+        )
 
     # Instanciation des DataLoaders
     train_loader = DataLoader(
@@ -395,7 +413,7 @@ def train(
     )
 
     train_full_model(
-        num_classes=1,
+        num_classes=num_classes,
         model=model,
         train_loader=train_loader,
         val_loader=val_loader,
@@ -421,7 +439,7 @@ def train(
     optimizer = optim.AdamW(model.parameters(), lr=LR_LOW, weight_decay=1e-4)
 
     train_full_model(
-        num_classes=8,
+        num_classes=num_classes,
         model=model,
         train_loader=train_loader,
         val_loader=val_loader,
@@ -440,5 +458,4 @@ if __name__ == "__main__":
         device=DEVICE,
         use_class_weights=True,
         models_path=str(best_model_full_path),
-        subset=500,
     )
