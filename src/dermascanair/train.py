@@ -327,7 +327,11 @@ def train(
         return
 
     # Instanciation des Datasets
-    if subset:
+    if fullset:
+        train_subset_df = df_train
+        val_subset_df = df_val
+        test_subset_df = df_test
+    else:
         train_subset_df = get_sous_ensemble(
             df_train, target_col="target_mal", n_per_class=subset
         )
@@ -337,10 +341,6 @@ def train(
         test_subset_df = get_sous_ensemble(
             df_test, target_col="target_mal", n_per_class=subset // 4
         )
-    else:
-        train_subset_df = df_train
-        val_subset_df = df_val
-        test_subset_df = df_test
 
     if num_classes == 1:
         train_dataset = BinaryDataset(
