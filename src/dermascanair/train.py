@@ -304,6 +304,7 @@ def train(
     device: str | torch.device = "cpu",
     use_class_weights: bool = True,
     models_path: str = str(best_binary_model_500),
+    torch_model: str = "eff_b0",
     subset: int = 500,
     fullset: bool = False,
 ):
@@ -412,7 +413,9 @@ def train(
 
     # --- 5. INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
     # Phase 1 : Backbone gelé (Linear Probing)
-    model = get_models(num_classes=num_classes, freeze_backbone=True).to(device)
+    model = get_models(
+        num_classes=num_classes, freeze_backbone=True, torch_model=torch_model
+    ).to(device)
 
     optimizer = optim.AdamW(
         filter(lambda p: p.requires_grad, model.parameters()),
@@ -435,7 +438,9 @@ def train(
 
     # Phase 2 : Fine Tuning
     # Charger le meilleur modèle de la Phase 1
-    model = get_models(num_classes=num_classes, freeze_backbone=False).to(device)
+    model = get_models(
+        num_classes=num_classes, freeze_backbone=False, torch_model=torch_model
+    ).to(device)
 
     # DÉGELER TOUTES LES COUCHES DU MODÈLE
     model.load_state_dict(torch.load(models_path, map_location=device))
