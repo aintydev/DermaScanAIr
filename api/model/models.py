@@ -1,6 +1,13 @@
 import torch
 import torch.nn as nn
-from torchvision.models import EfficientNet_B0_Weights, efficientnet_b0
+from torchvision.models import (
+    EfficientNet_B0_Weights,
+    efficientnet_b0,
+    convnext_tiny,
+    ConvNeXt_Tiny_Weights,
+    efficientnet_v2_s,
+    EfficientNet_V2_S_Weights,
+)
 
 from api.preprocess.images import val_transform
 from api.schemas import BinaryclassResponse, MulticlasseResponse
@@ -11,6 +18,7 @@ def get_models(
     freeze_backbone: bool = True,
     pretrained: bool = True,
     dropout_p: float = 0.3,
+    torch_model: str = "eff_b0",
 ) -> nn.Module:
     """Instancie un modèle EfficientNet-B0 adapté pour le dataset ISIC 2019.
 
@@ -25,14 +33,24 @@ def get_models(
         torch.nn.Module: Le modèle PyTorch configuré.
     """
     # 1. Chargement du backbone pré-entraîné
-    weights = EfficientNet_B0_Weights.DEFAULT if pretrained else None
-    model = efficientnet_b0(weights=weights)
+    if torch_model == "eff_v2s":
+        weights = EfficientNet_V2_S_Weights.DEFAULT if pretrained else None
+        model = efficientnet_v2_s(weights=weights)
+        print("🔒 [Models] Backbone EfficientNet_V2_S gelé.")
+    elif torch_model == "convnext_tiny":
+        weights = ConvNeXt_Tiny_Weights.DEFAULT if pretrained else None
+        model = convnext_tiny(weights=weights)
+        print("🔒 [Models] Backbone ConvNeXt_Tiny gelé .")
+    else:
+        weights = EfficientNet_B0_Weights.DEFAULT if pretrained else None
+        model = efficientnet_b0(weights=weights)
+        print("🔒 [Models] Backbone EfficientNet gelé.")
 
     # 2. Gestion du gel des couches (Freezing) pour le Transfer Learning
     if freeze_backbone:
         for param in model.parameters():
             param.requires_grad = False
-        print("🔒 [Models] Backbone EfficientNet gelé (Transfer Learning - Phase 1).")
+        print("------------------ Transfer Learning - Phase 1.----------------------")
         print("--------------------     LINEAR PROBING    --------------------------")
     else:
         for param in model.parameters():
@@ -43,29 +61,26 @@ def get_models(
     # 3. Adaptation de la tête de classification (Classifier Head)
     # EfficientNet possède un bloc séquentiel 'classifier' dont le second élément est la couche Linear.
     in_features = next(
-        layer.in_features
-        for layer in model.classifier
-        if isinstance(layer, nn.Linear)
+        layer.in_features for layer in model.classifier if isinstance(layer, nn.Linear)
     )
 
-    if num_classes == 1:
-        # Classification Binaire : 1 seule sortie (logit) avec BCEWithLogitsLoss
-        model.classifier[1] = nn.Sequential(
-            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, 1)
+    if torch_model == "convnext_tiny":
+        model.classifier[2] = nn.Sequential(
+            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, num_classes)
         )
     else:
-        # Classification Multi-classe (ex: 8 classes ISIC 2019) avec CrossEntropyLoss
         model.classifier[1] = nn.Sequential(
-            nn.Dropout(p=dropout_p, inplace=True),
-            nn.Linear(in_features, num_classes),
+            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, num_classes)
         )
 
     print(f"🎯 [Models] Tête de classification adaptée pour {num_classes} classe(s).")
     return model
 
 
-def load_multiclass_model(num_classes, model_path, device):
-    model = get_models(num_classes=num_classes, freeze_backbone=True).to(device)
+def load_multiclass_model(num_classes, model_path, torch_model, device):
+    model = get_models(
+        num_classes=num_classes, freeze_backbone=True, torch_model=torch_model
+    ).to(device)
     try:
         model.load_state_dict(torch.load(model_path, map_location=device))
         model.to(device)

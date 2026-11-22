@@ -24,12 +24,18 @@ async def lifespan(app: FastAPI):
 
     multi_model_path = os.getenv("MODEL_MULTI_PATH")
     binary_model_path = os.getenv("MODEL_BINARY_PATH")
-
+    torch_model = os.getenv("TORCH_MODEL")
     models["binaryclass"] = load_multiclass_model(
-        num_classes=1, model_path=binary_model_path, device=DEVICE
+        num_classes=1,
+        model_path=binary_model_path,
+        device=DEVICE,
+        torch_model=torch_model,
     )
     models["multiclass"] = load_multiclass_model(
-        num_classes=8, model_path=multi_model_path, device=DEVICE
+        num_classes=8,
+        model_path=multi_model_path,
+        device=DEVICE,
+        torch_model=torch_model,
     )
     yield
     models.clear()

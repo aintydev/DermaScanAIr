@@ -14,6 +14,8 @@ DATA_PROCESSED_PATH = Path(
 )
 MODELS_PATH = Path(os.getenv("MODELS_PATH", PROJECT_ROOT / "models"))
 
+TORCH_MODEL = os.getenv("TORCH_MODEL", "eff_b0")
+
 # Chemins des fichiers de données et splits
 metadata_training_gt_path = Path(
     os.getenv(
