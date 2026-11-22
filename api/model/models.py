@@ -36,26 +36,26 @@ def get_models(
     if torch_model == "eff_v2s":
         weights = EfficientNet_V2_S_Weights.DEFAULT if pretrained else None
         model = efficientnet_v2_s(weights=weights)
-        print("🔒 [Models] Backbone EfficientNet_V2_S gelé.")
+        print("--------- [Model] EfficientNet_V2_S ---------------------------------")
     elif torch_model == "convnext_tiny":
         weights = ConvNeXt_Tiny_Weights.DEFAULT if pretrained else None
         model = convnext_tiny(weights=weights)
-        print("🔒 [Models] Backbone ConvNeXt_Tiny gelé .")
+        print("--------- [Model] ConvNeXt_Tiny -------------------------------------")
     else:
         weights = EfficientNet_B0_Weights.DEFAULT if pretrained else None
         model = efficientnet_b0(weights=weights)
-        print("🔒 [Models] Backbone EfficientNet gelé.")
+        print("--------- [Model] EfficientNet --------------------------------------")
 
     # 2. Gestion du gel des couches (Freezing) pour le Transfer Learning
     if freeze_backbone:
         for param in model.parameters():
             param.requires_grad = False
-        print("------------------ Transfer Learning - Phase 1.----------------------")
+        print("🔒 Backbone gelé - Transfer Learning - Phase 1.----------------------")
         print("--------------------     LINEAR PROBING    --------------------------")
     else:
         for param in model.parameters():
             param.requires_grad = True
-        print("🔓 [Models] Backbone entièrement dégélé (Fine-Tuning global - Phase 2).")
+        print("🔓 [Models] Backbone entièrement dégélé - Phase 2--------------------")
         print("--------------------     FINE-TUNING       --------------------------")
 
     # 3. Adaptation de la tête de classification (Classifier Head)
