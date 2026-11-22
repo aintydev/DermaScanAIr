@@ -1,4 +1,5 @@
 import os, random
+import time
 import numpy as np
 import torch
 import torch.nn as nn
@@ -423,6 +424,8 @@ def train(
         weight_decay=1e-4,
     )
 
+    start_time_p1 = time.time()
+
     train_full_model(
         num_classes=num_classes,
         model=model,
@@ -465,6 +468,11 @@ def train(
         patience=3,  # Early stopping pour s'arrêter au meilleur moment
         model_save_path=models_path,  # Met à jour le meilleur modèle global
     )
+
+    end_time_p1 = time.time()
+    training_time_p1 = (end_time_p1 - start_time_p1) / 60
+
+    print(f"\n--- Phase 1 terminée en {training_time_p1:.2f} minutes ! ---")
 
 
 if __name__ == "__main__":
