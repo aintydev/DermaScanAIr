@@ -3,12 +3,12 @@ from pathlib import Path
 
 FILE_PATH = Path(__file__).resolve()
 DEFAULT_ROOT = Path("/app") if Path("/app").exists() else FILE_PATH.parents[2]
-
+DATASET_ROOT = FILE_PATH.parents[3]
 PROJECT_ROOT = Path(os.getenv("PROJECT_ROOT", DEFAULT_ROOT))
 
 # Chemins principaux
-DATASET_PATH = Path(os.getenv("DATASET_PATH", PROJECT_ROOT / "DermaData"))
-IMAGES_PATH = Path(os.getenv("IMAGES_PATH", DATASET_PATH / "raw/images"))
+DATASET_PATH = Path(os.getenv("DATASET_PATH", DATASET_ROOT / "DermaData"))
+IMAGES_PATH = Path(os.getenv("IMAGES_PATH", DATASET_ROOT / "raw/images"))
 DATA_PROCESSED_PATH = Path(
     os.getenv("DATA_PROCESSED_PATH", PROJECT_ROOT / "data/processed")
 )
