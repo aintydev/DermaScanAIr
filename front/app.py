@@ -15,10 +15,10 @@ st.set_page_config(
     page_title="ISIC Skin Lesion Classifier", page_icon="🩺", layout="centered"
 )
 
-HEADER_IMAGE = "/app/assets/logo_dermascanair.jpeg"
+HEADER_IMAGE = "/app/assets/logo_dermascanair_2.jpeg"
 
 if Path(HEADER_IMAGE).exists() or HEADER_IMAGE.startswith(("http://", "https://")):
-    st.image(HEADER_IMAGE, width=230)
+    st.image(HEADER_IMAGE, use_container_width=True)
 else:
     st.write("🖼️")
 

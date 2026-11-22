@@ -29,11 +29,6 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  # S'assurer que le path utilise l'environnement virtuel par défaut
 ENV PATH="/app/.venv/bin:$PATH"
 
-COPY entrypoint.sh .
-
-# Make the entrypoint script executable
-RUN sed -i 's/\r$//' entrypoint.sh && chmod +x entrypoint.sh
-
 # Copier le reste du code de votre application (le dossier src, etc.)
 COPY src/ ./src/
 COPY api/ ./api/
@@ -46,6 +41,3 @@ ENV PYTHONPATH=/app
 
 # Expose ports for FastAPI (8000) 
 EXPOSE 8000 8501
-
-# Set the entrypoint to run our orchestration script
-ENTRYPOINT ["./entrypoint.sh"]

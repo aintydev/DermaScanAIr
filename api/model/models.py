@@ -42,7 +42,11 @@ def get_models(
 
     # 3. Adaptation de la tête de classification (Classifier Head)
     # EfficientNet possède un bloc séquentiel 'classifier' dont le second élément est la couche Linear.
-    in_features = model.classifier[1].in_features
+    in_features = next(
+        layer.in_features
+        for layer in model.classifier
+        if isinstance(layer, nn.Linear)
+    )
 
     if num_classes == 1:
         # Classification Binaire : 1 seule sortie (logit) avec BCEWithLogitsLoss

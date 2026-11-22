@@ -23,7 +23,7 @@ from api.model.models import get_models
 from src.dermascanair.constants import (
     RANDOM_STATE,
     best_binary_model_500,
-    images_path,
+    IMAGES_PATH,
     df_splits_path,
     splits_path,
     LR_LOW,
@@ -193,8 +193,8 @@ def build_criterion(
         if not use_class_weights:
             return nn.BCEWithLogitsLoss()
 
-        num_negatives = np.sum(labels_int == 0)
-        num_positives = np.sum(labels_int == 1)
+        num_negatives = np.count_nonzero(labels_int == 0)
+        num_positives = np.count_nonzero(labels_int == 1)
         pos_weight_val = num_negatives / max(num_positives, 1)
         pos_weight = torch.tensor([pos_weight_val], dtype=torch.float32, device=device)
         return nn.BCEWithLogitsLoss(pos_weight=pos_weight)
@@ -346,28 +346,28 @@ def train(
 
     if num_classes == 1:
         train_dataset = BinaryDataset(
-            df_train, img_dir=str(images_path), transform=train_transform
+            df_train, img_dir=str(IMAGES_PATH), transform=train_transform
         )
         val_dataset = BinaryDataset(
-            df_val, img_dir=str(images_path), transform=val_transform
+            df_val, img_dir=str(IMAGES_PATH), transform=val_transform
         )
         test_dataset = BinaryDataset(
-            df_test, img_dir=str(images_path), transform=val_transform
+            df_test, img_dir=str(IMAGES_PATH), transform=val_transform
         )
     else:
         train_dataset = TargetedAugmentedDataset(
             df=train_subset_df,
-            img_dir=images_path,
+            img_dir=IMAGES_PATH,
             standard_transform=train_transform,
             strong_transform=strong_train_transform,
             minority_classes=MINORITY_IDX,
         )
 
         val_dataset = MultiDataset(
-            val_subset_df, img_dir=images_path, transform=val_transform
+            val_subset_df, img_dir=IMAGES_PATH, transform=val_transform
         )
         test_dataset = MultiDataset(
-            test_subset_df, img_dir=images_path, transform=val_transform
+            test_subset_df, img_dir=IMAGES_PATH, transform=val_transform
         )
 
     # Instanciation des DataLoaders

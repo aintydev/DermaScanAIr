@@ -1,22 +1,53 @@
+import os
 from pathlib import Path
 
-PROJECT_ROOT = Path.cwd().parent
-# Chemins
-dataset_path = PROJECT_ROOT / "DermaData"
-images_path = PROJECT_ROOT / "DermaData/raw/images"
-data_processed_path = PROJECT_ROOT / "DermaScanAIr/data/processed"
-models_path = PROJECT_ROOT / "DermaScanAIr/models"
+FILE_PATH = Path(__file__).resolve()
+DEFAULT_ROOT = Path("/app") if Path("/app").exists() else FILE_PATH.parents[2]
 
-metadata_training_gt_path = dataset_path / "raw/ISIC_2019_Training_GroundTruth.csv"
-metadata_training_path = dataset_path / "raw/ISIC_2019_Training_Metadata.csv"
-df_splits_path = data_processed_path / "df_splits.joblib"
-splits_path = data_processed_path / "splits.joblib"
-splits_images_path = data_processed_path / "split_images.json"
-best_binary_model_500 = models_path / "best_binary_model_500.pth"
-best_binary_model_full = models_path / "best_binary_model_full.pth"
+PROJECT_ROOT = Path(os.getenv("PROJECT_ROOT", DEFAULT_ROOT))
 
-best_multi_model_500_path = models_path / "best_multi_model_500.pth"
-best_multi_model_full_path = models_path / "best_multi_model_full.pth"
+# Chemins principaux
+DATASET_PATH = Path(os.getenv("DATASET_PATH", PROJECT_ROOT / "DermaData"))
+IMAGES_PATH = Path(os.getenv("IMAGES_PATH", DATASET_PATH / "raw/images"))
+DATA_PROCESSED_PATH = Path(
+    os.getenv("DATA_PROCESSED_PATH", PROJECT_ROOT / "data/processed")
+)
+MODELS_PATH = Path(os.getenv("MODELS_PATH", PROJECT_ROOT / "models"))
+
+# Chemins des fichiers de données et splits
+metadata_training_gt_path = Path(
+    os.getenv(
+        "METADATA_TRAINING_GT_PATH",
+        DATASET_PATH / "raw/ISIC_2019_Training_GroundTruth.csv",
+    )
+)
+metadata_training_path = Path(
+    os.getenv(
+        "METADATA_TRAINING_PATH",
+        DATASET_PATH / "raw/ISIC_2019_Training_Metadata.csv",
+    )
+)
+df_splits_path = Path(
+    os.getenv("DF_SPLITS_PATH", DATA_PROCESSED_PATH / "df_splits.joblib")
+)
+splits_path = Path(os.getenv("SPLITS_PATH", DATA_PROCESSED_PATH / "splits.joblib"))
+splits_images_path = Path(
+    os.getenv("SPLITS_IMAGES_PATH", DATA_PROCESSED_PATH / "split_images.json")
+)
+
+# Chemins des modèles (.pth) alignés avec docker-compose.yml
+best_binary_model_500 = Path(
+    os.getenv("MODEL_BINARY_500_PATH", MODELS_PATH / "best_binary_model_500.pth")
+)
+best_binary_model_full = Path(
+    os.getenv("MODEL_BINARY_PATH", MODELS_PATH / "best_binary_model_full.pth")
+)
+best_multi_model_500_path = Path(
+    os.getenv("MODEL_MULTI_500_PATH", MODELS_PATH / "best_multi_model_500.pth")
+)
+best_multi_model_full_path = Path(
+    os.getenv("MODEL_MULTI_PATH", MODELS_PATH / "best_multi_model_full.pth")
+)
 
 ### constantes
 RANDOM_STATE = 42

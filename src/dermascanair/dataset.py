@@ -54,9 +54,16 @@ class BinaryDataset(Dataset):
 
     def __getitem__(self, idx):
         # Récupération du chemin de l'image
-        img_path = self.img_dir + "/" + self.df.loc[idx, "image"] + ".jpg"
-        if self.img_dir and not os.path.isabs(img_path):
-            img_path = os.path.join(self.img_dir, img_path)
+        row = self.df.iloc[idx]
+        img_name = row["image"]
+        # Reconstruction du nom de l'image (extension .jpg supposée par défaut)
+        # Récupération du chemin de l'image
+        if self.img_dir is None:
+            raise ValueError("img_dir doit être défini pour charger les images.")
+        if not img_name.endswith(".jpg"):
+            img_name = f"{img_name}.jpg"
+
+        img_path = os.path.join(self.img_dir, img_name)
 
         # Chargement de l'image
         image = Image.open(img_path).convert("RGB")
@@ -93,9 +100,11 @@ class MultiDataset(Dataset):
 
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
-
-        # Reconstruction du nom de l'image (extension .jpg supposée par défaut)
         img_name = row["image"]
+        # Reconstruction du nom de l'image (extension .jpg supposée par défaut)
+        # Récupération du chemin de l'image
+        if self.img_dir is None:
+            raise ValueError("img_dir doit être défini pour charger les images.")
         if not img_name.endswith(".jpg"):
             img_name = f"{img_name}.jpg"
 
