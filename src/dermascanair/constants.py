@@ -8,7 +8,7 @@ PROJECT_ROOT = Path(os.getenv("PROJECT_ROOT", DEFAULT_ROOT))
 
 # Chemins principaux
 DATASET_PATH = Path(os.getenv("DATASET_PATH", DATASET_ROOT / "DermaData"))
-IMAGES_PATH = Path(os.getenv("IMAGES_PATH", DATASET_ROOT / "raw/images"))
+IMAGES_PATH = Path(os.getenv("IMAGES_PATH", DATASET_PATH / "raw/images"))
 DATA_PROCESSED_PATH = Path(
     os.getenv("DATA_PROCESSED_PATH", PROJECT_ROOT / "data/processed")
 )
