@@ -1,4 +1,5 @@
 import os
+import logging
 from pathlib import Path
 from PIL import Image
 import pandas as pd
@@ -11,6 +12,18 @@ from src.dermascanair.constants import (
     DIAG_MALIN,
 )
 
+
+@st.cache_resource
+def get_logger() -> logging.Logger:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    )
+    return logging.getLogger("dermascanair.front")
+
+
+logger = get_logger()
+
 st.set_page_config(
     page_title="ISIC Skin Lesion Classifier", page_icon="🩺", layout="centered"
 )
@@ -20,10 +33,15 @@ HEADER_IMAGE = "/app/assets/logo_dermascanair_2.jpeg"
 if Path(HEADER_IMAGE).exists() or HEADER_IMAGE.startswith(("http://", "https://")):
     st.image(HEADER_IMAGE, use_container_width=True)
 else:
+    logger.warning("Logo introuvable à l'emplacement : %s", HEADER_IMAGE)
     st.write("🖼️")
 
 st.title("Assistant IA - Diagnostic de Lésions Cutanées")
-
+st.markdown(
+    " Analyse de lésions cutanées par un modèle d'IA entrainé sur des données ISIC 2019 de Kaggle."
+    " La prédiction donne un premier dignostic de la lésion, il est indispensable de le confirmer par"
+    " un spécialiste en dermatologie."
+)
 st.markdown("---")
 
 API_URL = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
