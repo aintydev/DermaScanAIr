@@ -14,7 +14,14 @@ DATA_PROCESSED_PATH = Path(
 )
 MODELS_PATH = Path(os.getenv("MODELS_PATH", PROJECT_ROOT / "models"))
 
-TORCH_MODEL = os.getenv("TORCH_MODEL", "eff_b0")
+MODEL_BINARY_PATH = os.getenv(
+    "MODEL_BINARY_PATH", MODELS_PATH / "best_binary_Eff_b0_full_v1.pth"
+)
+MODEL_BINARY_TORCH = os.getenv("MODEL_BINARY_TORCH", "eff_b0")
+MODEL_MULTI_PATH = os.getenv(
+    "MODEL_MULTI_PATH", MODELS_PATH / "best_multi_convnext_tiny_full.pth"
+)
+MODEL_MULTI_TORCH = os.getenv("MODEL_MULTI_TORCH", "convnext_tiny")
 
 # Chemins des fichiers de données et splits
 metadata_training_gt_path = Path(

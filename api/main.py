@@ -13,6 +13,13 @@ from api.schemas import BinaryclassResponse, MulticlasseResponse
 from src.dermascanair.constants import DIAG_COLS
 from src.dermascanair.train import detecter_materiel
 
+from src.dermascanair.constants import (
+    MODEL_MULTI_PATH,
+    MODEL_MULTI_TORCH,
+    MODEL_BINARY_PATH,
+    MODEL_BINARY_TORCH,
+)
+
 # 2. Configuration du périphérique (CPU pour l'inférence en API par défaut)
 DEVICE, PROFIL_AUTO, MATERIEL = detecter_materiel()
 
@@ -21,21 +28,17 @@ models = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-
-    multi_model_path = os.getenv("MODEL_MULTI_PATH")
-    binary_model_path = os.getenv("MODEL_BINARY_PATH")
-    torch_model = os.getenv("TORCH_MODEL")
     models["binaryclass"] = load_multiclass_model(
         num_classes=1,
-        model_path=binary_model_path,
+        model_path=MODEL_BINARY_PATH,
         device=DEVICE,
-        torch_model=torch_model,
+        torch_model=MODEL_BINARY_TORCH,
     )
     models["multiclass"] = load_multiclass_model(
         num_classes=8,
-        model_path=multi_model_path,
+        model_path=MODEL_MULTI_PATH,
         device=DEVICE,
-        torch_model=torch_model,
+        torch_model=MODEL_MULTI_TORCH,
     )
     yield
     models.clear()

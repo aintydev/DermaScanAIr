@@ -9,11 +9,19 @@ from src.dermascanair.constants import (
     CLASSE_FR_PATIENT,
     CLASSE_MALIGNES,
     DIAG_MALIN,
+    MODEL_BINARY_TORCH,
+    MODEL_MULTI_TORCH,
 )
 
 st.set_page_config(
     page_title="ISIC Skin Lesion Classifier", page_icon="🩺", layout="centered"
 )
+
+models_torch = {
+    "eff_v2s": "EfficientNet V2S",
+    "eff_b0": "EfficientNet_B0",
+    "convnext_tiny": "ConvNeXt_Tiny",
+}
 
 HEADER_IMAGE = "/app/assets/logo_dermascanair_2.jpeg"
 
@@ -72,8 +80,8 @@ if uploaded_file is not None:
             st.image(image, use_container_width=True)
 
         with col2:
-            st.subheader("Résultat de l'analyse")
-
+            st.subheader("Résultats de l'analyse")
+            st.info(f"ℹ️ Le modèle chargé est {models_torch[MODEL_BINARY_TORCH]}")
             if st.button(
                 "Lancer l'analyse du modèle", type="primary", key="btn_binary"
             ):
@@ -136,7 +144,8 @@ if uploaded_file is not None:
             st.image(image, use_container_width=True)
 
         with col2:
-            st.subheader("Résultat de l'analyse")
+            st.subheader("Résultats de l'analyse")
+            st.info(f"ℹ️ Le modèle chargé est {models_torch[MODEL_MULTI_TORCH]}")
 
             if st.button("Lancer l'analyse du modèle", type="primary", key="btn_multi"):
                 with st.spinner(
