@@ -27,7 +27,7 @@ MODEL_MULTI_TORCH = os.getenv("MODEL_MULTI_TORCH")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     models["binaryclass"] = load_multiclass_model(
-        num_classes=1,
+        num_classes=2,
         model_path=MODEL_BINARY_PATH,
         device=DEVICE,
         torch_model=MODEL_BINARY_TORCH,
@@ -70,7 +70,7 @@ def get_models_config():
     Expose les variables d'architecture et de configuration utilisées par l'API.
     """
     return {
-        "model_binary_torch": MODEL_MULTI_TORCH,
+        "model_binary_torch": MODEL_BINARY_TORCH,
         "model_multi_torch": MODEL_MULTI_TORCH,
     }
 

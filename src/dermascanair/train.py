@@ -65,7 +65,7 @@ def train_one_epoch(num_classes, model, dataloader, criterion, optimizer, device
 
     for images, labels in tqdm(dataloader, desc="Entraînement"):
         images = images.to(device)
-        if num_classes == 1:
+        if num_classes == 2:
             labels = labels.to(device).unsqueeze(1)  # [Batch_size, 1]
         else:
             labels = labels.to(device).long()
@@ -90,7 +90,7 @@ def evaluate(num_classes, model, dataloader, criterion, device):
     with torch.no_grad():
         for images, labels in tqdm(dataloader, desc="Validation"):
             images = images.to(device)
-            if num_classes == 1:
+            if num_classes == 2:
                 labels = labels.to(device).unsqueeze(1)
             else:
                 labels = labels.to(device).long()
@@ -101,7 +101,7 @@ def evaluate(num_classes, model, dataloader, criterion, device):
             running_loss += loss.item() * images.size(0)
 
             # Application de la sigmoïde pour obtenir des probabilités entre 0 et 1
-            if num_classes == 1:
+            if num_classes == 2:
                 preds = torch.sigmoid(outputs)
                 all_preds.extend(preds.cpu().numpy())
                 all_labels.extend(labels.cpu().numpy())
@@ -111,7 +111,7 @@ def evaluate(num_classes, model, dataloader, criterion, device):
                 all_labels.append(labels.cpu().numpy())
 
     epoch_loss = running_loss / len(dataloader.dataset)
-    if num_classes == 1:
+    if num_classes == 2:
         preds_arr = np.array(all_preds)
         labels_arr = np.array(all_labels)
     else:
@@ -120,7 +120,7 @@ def evaluate(num_classes, model, dataloader, criterion, device):
 
     # Calcul de l'AUC-ROC (métrique clé en médical)
     try:
-        if num_classes == 1:
+        if num_classes == 2:
             auc = roc_auc_score(labels_arr, preds_arr)
         else:
             auc = roc_auc_score(
@@ -173,14 +173,14 @@ class EarlyStopping:
 
 def build_criterion(
     labels: np.ndarray | torch.Tensor,
-    num_classes: int = 1,
+    num_classes: int = 2,
     device: str | torch.device = "cpu",
     use_class_weights: bool = True,
 ) -> nn.Module:
     """Instancie la fonction de perte adaptée :
 
-    - num_classes == 1 : BCEWithLogitsLoss (avec pos_weight optionnel)
-    - num_classes > 1  : CrossEntropyLoss (avec weight par classe optionnel)
+    - num_classes == 2 : BCEWithLogitsLoss (avec pos_weight optionnel)
+    - num_classes > 2  : CrossEntropyLoss (avec weight par classe optionnel)
     """
     if isinstance(labels, torch.Tensor):
         labels_np = labels.detach().cpu().numpy()
@@ -190,7 +190,7 @@ def build_criterion(
     labels_int = labels_np.astype(np.int64).flatten()
 
     # --- Cas 1 : Classification binaire ---
-    if num_classes == 1:
+    if num_classes == 2:
         if not use_class_weights:
             return nn.BCEWithLogitsLoss()
 
@@ -301,7 +301,7 @@ def train_full_model(
 
 
 def train(
-    num_classes: int = 1,
+    num_classes: int = 2,
     device: str | torch.device = "cpu",
     use_class_weights: bool = True,
     models_path: str = str(best_binary_model_500),
@@ -346,7 +346,7 @@ def train(
             df_test, target_col="target_mal", n_per_class=subset // 4
         )
 
-    if num_classes == 1:
+    if num_classes == 2:
         train_dataset = BinaryDataset(
             df_train, img_dir=str(IMAGES_PATH), transform=train_transform
         )
@@ -397,7 +397,7 @@ def train(
 
     # --- 4. GESTION DU DÉSÉQUILIBRE DE CLASSES ---
     criterion = nn.BCEWithLogitsLoss()
-    if num_classes == 1:
+    if num_classes == 2:
         criterion = build_criterion(
             labels=df_train["target_mal"].to_numpy(),
             num_classes=num_classes,
@@ -477,7 +477,7 @@ def train(
 
 if __name__ == "__main__":
     train(
-        num_classes=1,
+        num_classes=2,
         device=DEVICE,
         use_class_weights=True,
         models_path=str(best_binary_model_500),

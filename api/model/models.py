@@ -23,7 +23,7 @@ def get_models(
     """Instancie un modèle EfficientNet-B0 adapté pour le dataset ISIC 2019.
 
     Args:
-        num_classes (int): 1 pour une classification binaire (Bénin vs Malin), ou
+        num_classes (int):2 pour une classification binaire (Bénin vs Malin), ou
           N pour du multi-classe.
         freeze_backbone (bool): Si True, gèle les couches convolutives (pour le
           Linear Probing initial).
@@ -32,6 +32,11 @@ def get_models(
     Returns:
         torch.nn.Module: Le modèle PyTorch configuré.
     """
+    if num_classes == 2:
+        out_features = 1
+    else:
+        out_features = num_classes
+
     # 1. Chargement du backbone pré-entraîné
     if torch_model == "eff_v2s":
         weights = EfficientNet_V2_S_Weights.DEFAULT if pretrained else None
@@ -66,14 +71,14 @@ def get_models(
 
     if torch_model == "convnext_tiny":
         model.classifier[2] = nn.Sequential(
-            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, num_classes)
+            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, out_features)
         )
     else:
         model.classifier[1] = nn.Sequential(
-            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, num_classes)
+            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, out_features)
         )
 
-    print(f"🎯 [Models] Tête de classification adaptée pour {num_classes} classe(s).")
+    print(f"🎯 [Models] Tête de classification adaptée pour {out_features} classe(s).")
     return model
 
 
