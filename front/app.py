@@ -24,12 +24,6 @@ else:
 
 st.title("Assistant IA - Diagnostic de Lésions Cutanées")
 
-st.markdown(
-    "Démonstration du **Bloc 05 (RNCP38616)** : Architecture découplée"
-    " **FastAPI (Backend)** + **Streamlit (Frontend)** alimentée par un modèle"
-    " PyTorch (ISIC 2019)."
-)
-
 st.markdown("---")
 
 API_URL = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
