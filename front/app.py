@@ -45,6 +45,7 @@ st.markdown(
 st.markdown("---")
 
 API_URL = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
+logger.info("Streamlit initialisé avec API_URL=%s", API_URL)
 
 uploaded_file = st.file_uploader(
     "Téléchargez une image de grain de beauté ou de lésion (JPG, JPEG, PNG)",
@@ -77,6 +78,7 @@ try:
             f" {parse_api_error(config_response)}"
         )
 except Exception as e:
+    logger.exception("API Hors-ligne : %s", e)
     st.sidebar.warning(f"⚠️ API Hors-ligne : {e}")
 
 if uploaded_file is not None:
@@ -143,18 +145,21 @@ if uploaded_file is not None:
                                 " professionnel.*"
                             )
                         else:
+                            logger.error("API Hors-ligne : %s", {response.status_code})
                             st.error(
                                 f"Erreur de l'API ({response.status_code}) :"
                                 f" {parse_api_error(response)}"
                             )
 
                     except requests.exceptions.ConnectionError:
+                        logger.error("Échec de connexion à l'API sur %s", API_URL)
                         st.error(
                             "❌ Impossible de joindre l'API FastAPI sur"
                             f" `{API_URL}/predict/binaire`. Vérifiez que le service est"
                             " démarré."
                         )
                     except Exception as e:
+                        logger.exception("Erreur inattendue côté frontend Streamlit")
                         st.error(f"Une erreur technique est survenue : {e}")
 
     # ── Onglet Multi-Classes ───────────────────────────────────────────────────
@@ -238,16 +243,19 @@ if uploaded_file is not None:
                                 " professionnel.*"
                             )
                         else:
+                            logger.error("API Hors-ligne : %s", {response.status_code})
                             st.error(
                                 f"Erreur de l'API ({response.status_code}) :"
                                 f" {parse_api_error(response)}"
                             )
 
                     except requests.exceptions.ConnectionError:
+                        logger.error("Échec de connexion à l'API sur %s", API_URL)
                         st.error(
                             "❌ Impossible de joindre l'API FastAPI sur"
                             f" `{API_URL}/predict/multi`. Vérifiez que le service est"
                             " démarré."
                         )
                     except Exception as e:
+                        logger.exception("Erreur inattendue côté frontend Streamlit")
                         st.error(f"Une erreur technique est survenue : {e}")
