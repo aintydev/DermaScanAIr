@@ -13,17 +13,15 @@ from api.schemas import BinaryclassResponse, MulticlasseResponse
 from src.dermascanair.constants import DIAG_COLS
 from src.dermascanair.train import detecter_materiel
 
-from src.dermascanair.constants import (
-    MODEL_MULTI_PATH,
-    MODEL_MULTI_TORCH,
-    MODEL_BINARY_PATH,
-    MODEL_BINARY_TORCH,
-)
-
 # 2. Configuration du périphérique (CPU pour l'inférence en API par défaut)
 DEVICE, PROFIL_AUTO, MATERIEL = detecter_materiel()
 
 models = {}
+
+MODEL_BINARY_PATH = os.getenv("MODEL_BINARY_PATH")
+MODEL_BINARY_TORCH = os.getenv("MODEL_BINARY_TORCH")
+MODEL_MULTI_PATH = os.getenv("MODEL_MULTI_PATH")
+MODEL_MULTI_TORCH = os.getenv("MODEL_MULTI_TORCH")
 
 
 @asynccontextmanager
@@ -63,6 +61,17 @@ def home():
         "message": (
             "Bienvenue sur l'API de classification des lésions cutanées ISIC 2019."
         ),
+    }
+
+
+@app.get("/config")
+def get_models_config():
+    """
+    Expose les variables d'architecture et de configuration utilisées par l'API.
+    """
+    return {
+        "model_binary_torch": MODEL_MULTI_TORCH,
+        "model_multi_torch": MODEL_MULTI_TORCH,
     }
 
 

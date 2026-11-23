@@ -9,19 +9,11 @@ from src.dermascanair.constants import (
     CLASSE_FR_PATIENT,
     CLASSE_MALIGNES,
     DIAG_MALIN,
-    MODEL_BINARY_TORCH,
-    MODEL_MULTI_TORCH,
 )
 
 st.set_page_config(
     page_title="ISIC Skin Lesion Classifier", page_icon="🩺", layout="centered"
 )
-
-models_torch = {
-    "eff_v2s": "EfficientNet V2S",
-    "eff_b0": "EfficientNet_B0",
-    "convnext_tiny": "ConvNeXt_Tiny",
-}
 
 HEADER_IMAGE = "/app/assets/logo_dermascanair_2.jpeg"
 
@@ -58,6 +50,23 @@ def parse_api_error(response: requests.Response) -> str:
     return response.text or "Réponse vide ou non-JSON"
 
 
+try:
+    config_response = requests.get(f"{API_URL}/config")
+    if config_response.status_code == 200:
+        api_config = config_response.json()
+
+        # Récupération et stockage dans la session Streamlit
+        st.session_state["model_binary_torch"] = api_config.get("model_binary_torch")
+        st.session_state["model_multi_torch"] = api_config.get("model_multi_torch")
+
+    else:
+        st.error(
+            f"Erreur de l'API ({config_response.status_code}) :"
+            f" {parse_api_error(config_response)}"
+        )
+except Exception as e:
+    st.sidebar.warning(f"⚠️ API Hors-ligne : {e}")
+
 if uploaded_file is not None:
     image = Image.open(uploaded_file)
     file_payload = {
@@ -81,7 +90,9 @@ if uploaded_file is not None:
 
         with col2:
             st.subheader("Résultats de l'analyse")
-            st.info(f"ℹ️ Le modèle chargé est {models_torch[MODEL_BINARY_TORCH]}")
+
+            st.info(f"ℹ️ Le modèle chargé est {st.session_state['model_binary_torch']}")
+
             if st.button(
                 "Lancer l'analyse du modèle", type="primary", key="btn_binary"
             ):
@@ -145,7 +156,7 @@ if uploaded_file is not None:
 
         with col2:
             st.subheader("Résultats de l'analyse")
-            st.info(f"ℹ️ Le modèle chargé est {models_torch[MODEL_MULTI_TORCH]}")
+            st.info(f"ℹ️ Le modèle chargé est {st.session_state['model_multi_torch']}")
 
             if st.button("Lancer l'analyse du modèle", type="primary", key="btn_multi"):
                 with st.spinner(
