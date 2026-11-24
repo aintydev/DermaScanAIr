@@ -1,6 +1,7 @@
 import os, random
 import time
 import numpy as np
+import pandas as pd
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -308,27 +309,14 @@ def train(
     torch_model: str = "eff_b0",
     subset: int = 500,
     fullset: bool = False,
+    df_train: pd.DataFrame = pd.DataFrame(None),
+    df_val: pd.DataFrame = pd.DataFrame(None),
+    epochs_p1: int = 5,
+    epochs_p2: int = 10,
 ):
     print(f"🚀 Utilisation du périphérique : {device}")
 
     utiliser_pin_memory = device == "cuda"
-
-    # --- 2. CHARGEMENT DES DATAFRAMES ---
-    # (Exemple : vos dataframes sauvegardés à la fin du Bloc 03)
-    try:
-        df_data, _ = load_data_splitted(df_splits_path, splits_path)
-        df_train, df_test, df_val = (
-            df_data["df_train"],
-            df_data["df_test"],
-            df_data["df_val"],
-        )
-        # supprimer les valeurs null de "anatom_site_general" de df_test, les autres df ont été fait
-        df_test.dropna(subset=["anatom_site_general"], inplace=True)
-    except FileNotFoundError:
-        print(
-            "❌ Erreur : Les dataframes d'entraînement ou de validation sont introuvables."
-        )
-        return
 
     # Instanciation des Datasets
     if fullset:
@@ -353,9 +341,6 @@ def train(
         val_dataset = BinaryDataset(
             df_val, img_dir=str(IMAGES_PATH), transform=val_transform
         )
-        test_dataset = BinaryDataset(
-            df_test, img_dir=str(IMAGES_PATH), transform=val_transform
-        )
     else:
         train_dataset = TargetedAugmentedDataset(
             df=train_subset_df,
@@ -368,9 +353,6 @@ def train(
         val_dataset = MultiDataset(
             val_subset_df, img_dir=IMAGES_PATH, transform=val_transform
         )
-        test_dataset = MultiDataset(
-            test_subset_df, img_dir=IMAGES_PATH, transform=val_transform
-        )
 
     # Instanciation des DataLoaders
     train_loader = DataLoader(
@@ -382,13 +364,6 @@ def train(
     )
     val_loader = DataLoader(
         val_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=False,
-        num_workers=2,
-        pin_memory=utiliser_pin_memory,
-    )
-    test_loader = DataLoader(
-        test_dataset,
         batch_size=BATCH_SIZE,
         shuffle=False,
         num_workers=2,
@@ -476,9 +451,27 @@ def train(
 
 
 if __name__ == "__main__":
-    train(
-        num_classes=2,
-        device=DEVICE,
-        use_class_weights=True,
-        models_path=str(best_binary_model_500),
-    )
+
+    # --- 2. CHARGEMENT DES DATAFRAMES ---
+    # (Exemple : vos dataframes sauvegardés à la fin du Bloc 03)
+    try:
+        df_data, _ = load_data_splitted(df_splits_path, splits_path)
+        df_train, _, df_val = (
+            df_data["df_train"],
+            df_data["df_test"],
+            df_data["df_val"],
+        )
+
+        train(
+            num_classes=2,
+            device=DEVICE,
+            use_class_weights=True,
+            models_path=str(best_binary_model_500),
+            df_train=df_train,
+            df_val=df_val,
+        )
+
+    except FileNotFoundError:
+        print(
+            "❌ Erreur : Les dataframes d'entraînement ou de validation sont introuvables."
+        )
