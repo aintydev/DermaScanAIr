@@ -33,8 +33,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  # S'assurer que le path utilise l'environnement virtuel par défaut
 ENV PATH="/app/.venv/bin:$PATH"
 
-# Copier le reste du code de votre application (le dossier src, etc.)
-COPY src/ ./src/
+# Copier le reste du code de l'application
+COPY utils/ ./utils/
 COPY api/ ./api/
 COPY models/ ./models/
 COPY assets/ ./assets/

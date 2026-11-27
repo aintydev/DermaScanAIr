@@ -2,8 +2,8 @@ import os
 from pathlib import Path
 
 FILE_PATH = Path(__file__).resolve()
-DEFAULT_ROOT = Path("/app") if Path("/app").exists() else FILE_PATH.parents[2]
-DATASET_ROOT = FILE_PATH.parents[3]
+DEFAULT_ROOT = Path("/app") if Path("/app").exists() else FILE_PATH.parents[1]
+DATASET_ROOT = FILE_PATH.parents[2]
 PROJECT_ROOT = Path(os.getenv("PROJECT_ROOT", DEFAULT_ROOT))
 
 # Chemins principaux

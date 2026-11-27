@@ -2,12 +2,6 @@
 
 
 ```shell
-##### ENTRAINEMENT
-python src/train.py
-
-#### EVALUEATION + METRIQUES
-python src/evaluate.py
-
 
 ###################
 ## 1. Lancer le Backend FastAPI
@@ -57,7 +51,9 @@ git push origin main
 git push origin vx.0.0
 
 # 3. Build docker
-./build.sh
+./run.sh
+
+
 
 ```
 
