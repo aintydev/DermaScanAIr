@@ -346,7 +346,7 @@ def train(
 
     # --- GESTION DU DÉSÉQUILIBRE DE CLASSES ---
     # Calculer les poids pour chaque classe (inverse de la fréquence)
-    targets = train_subset_df["target"].values
+    targets = train_subset_df["target"].to_numpy(dtype=np.int64)
     class_sample_count = np.array(
         [len(np.where(targets == t)[0]) for t in np.unique(targets)]
     )
@@ -354,7 +354,7 @@ def train(
     samples_weight = np.array([weight[t] for t in targets])
 
     samples_weight = torch.from_numpy(samples_weight).double()
-    sampler = WeightedRandomSampler(samples_weight, len(samples_weight))
+    sampler = WeightedRandomSampler(samples_weight.tolist(), len(samples_weight))
 
     # Instanciation des DataLoaders
     train_loader = DataLoader(
@@ -402,7 +402,7 @@ def train(
         criterion=criterion,
         optimizer=optimizer,
         device=device,
-        epochs=5,  # 3 à 5 époques suffisent pour la phase 1
+        epochs=epochs_p1,  # 3 à 5 époques suffisent pour la phase 1
         patience=2,
         model_save_path=models_path,
     )
@@ -427,7 +427,7 @@ def train(
         criterion=criterion,
         optimizer=optimizer,
         device=device,
-        epochs=10,  # Un peu plus d'époques pour converger finement
+        epochs=epochs_p2,  # Un peu plus d'époques pour converger finement
         patience=3,  # Early stopping pour s'arrêter au meilleur moment
         model_save_path=models_path,  # Met à jour le meilleur modèle global
     )
