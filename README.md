@@ -26,5 +26,21 @@ docker build -t dermascanair-app .
 ## Run the container
 docker run -p 8000:8000 -p 8501:8501 dermascanair-app
 
+## Avec docker-compose
+## Arrêter et supprimer les conteneurs / réseaux créés :
+docker compose down
+
+# Pour lancer en arrière-plan afin de garder le terminal libre : 
+docker compose up --build -d
+
+# Lancer sans reconstruire l'image si pas de modifs :
+docker compose up -d
+
+# Voir les logs en temps réel (très utile pour débugger FastAPI / Streamlit) :
+docker compose logs -f
+# Etat des services
+docker compose ps
+
 ## http://localhost:8501
 ```
+

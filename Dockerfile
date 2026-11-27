@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Copier uniquement les fichiers de configuration du projet pour profiter du cache Docker
-COPY pyproject.toml uv.lock* ./
+COPY pyproject.toml uv.lock* README.md ./
 
 # Synchroniser et installer les dépendances dans un environnement virtuel local (.venv)
 # L'option --no-install-project évite d'installer le propre code source à cette étape
@@ -29,23 +29,15 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  # S'assurer que le path utilise l'environnement virtuel par défaut
 ENV PATH="/app/.venv/bin:$PATH"
 
-# Copy the rest of your project code (src/, api/, notebooks/, weights/, app_ui.py, etc.)
-COPY entrypoint.sh .
-
-# Make the entrypoint script executable
-RUN sed -i 's/\r$//' entrypoint.sh && chmod +x entrypoint.sh
-
 # Copier le reste du code de votre application (le dossier src, etc.)
 COPY src/ ./src/
 COPY api/ ./api/
 COPY models/ ./models/
 COPY assets/ ./assets/
+COPY front/ ./front/
 
 # Définir le chemin de recherche Python (très important pour éviter le ModuleNotFoundError)
 ENV PYTHONPATH=/app
 
-# Expose ports for FastAPI (8000) and Streamlit (8501)
+# Expose ports for FastAPI (8000) 
 EXPOSE 8000 8501
-
-# Set the entrypoint to run our orchestration script
-ENTRYPOINT ["./entrypoint.sh"]
