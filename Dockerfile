@@ -4,6 +4,10 @@ FROM python:3.13-slim
 # Installer le binaire uv depuis l'image officielle d'Astral
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
+# Version de l'application
+ARG APP_VERSION
+ENV APP_VERSION=$APP_VERSION
+
 # Set the working directory inside the container
 WORKDIR /app
 

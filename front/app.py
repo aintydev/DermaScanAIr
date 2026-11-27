@@ -6,11 +6,14 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from src.dermascanair.constants import (
+from utils.constants import (
     CLASSE_FR_PATIENT,
     CLASSE_MALIGNES,
     DIAG_MALIN,
 )
+
+# Récupérer la version de l'application
+VERSION = os.getenv("APP_VERSION", "dev")
 
 
 @st.cache_resource
@@ -27,6 +30,8 @@ logger = get_logger()
 st.set_page_config(
     page_title="ISIC Skin Lesion Classifier", page_icon="🩺", layout="centered"
 )
+
+st.sidebar.info(f"Version : {VERSION}")
 
 HEADER_IMAGE = "/app/assets/logo_dermascanair_2.jpeg"
 

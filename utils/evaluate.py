@@ -12,7 +12,7 @@ from sklearn.metrics import (
 )
 import torch
 
-from src.dermascanair.constants import DIAG_COLS
+from utils.constants import DIAG_COLS
 
 
 def evaluate_model(model, X_test, y_test, diag, target_names_dict):

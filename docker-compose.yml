@@ -1,6 +1,9 @@
 services:
-  api:
+  dermascanair:
     build: .
+    image: dermascanair:${APP_VERSION}
+  api:
+    build: .    
     container_name: dermascanair-api
     ports:
       - "8000:8000"

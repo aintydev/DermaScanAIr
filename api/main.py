@@ -12,8 +12,8 @@ from api.model.models import (
     predict_multiclass,
 )
 from api.schemas import BinaryclassResponse, MulticlasseResponse
-from src.dermascanair.constants import DIAG_COLS
-from src.dermascanair.train import detecter_materiel
+from utils.constants import DIAG_COLS
+from utils.train import detecter_materiel
 
 # Configuration du logging
 logging.basicConfig(

@@ -42,5 +42,22 @@ docker compose logs -f
 docker compose ps
 
 ## http://localhost:8501
+
+######### Etapes de build d'une nouvelle version 
+# 1. Pyproject.toml
+version = "x.0.0"
+
+# 2. Git
+git add .
+git commit -m "Release x.0.0"
+
+git tag -a vx.0.0 -m "Commentaire"
+
+git push origin main
+git push origin vx.0.0
+
+# 3. Build docker
+./build.sh
+
 ```
 
