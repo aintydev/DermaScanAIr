@@ -566,7 +566,7 @@ wheels = [
 [[package]]
 name = "dermascanair"
 version = "0.7.3"
-source = { editable = "." }
+source = { virtual = "." }
 dependencies = [
     { name = "accelerate" },
     { name = "datasets" },
