@@ -14,7 +14,7 @@ services:
     environment:
       MODEL_BINARY_PATH: /app/models/best_binary_Eff_b0_full_v1.pth
       MODEL_BINARY_TORCH: eff_b0 # eff_b0 | eff_v2s | convnext_tiny
-      MODEL_MULTI_PATH: /app/models/best_multi_convnext_tiny_full_v2.pth
+      MODEL_MULTI_PATH: /app/models/best_multi_convnext_tiny_full_v4.pth
       MODEL_MULTI_TORCH: convnext_tiny # eff_b0 | eff_v2s | convnext_tiny
     command: ["uvicorn", 
               "api.main:app", 
@@ -34,7 +34,7 @@ services:
     ports:
       - "8501:8501"    
     environment:
-      API_URL: http://api:8000
+      API_URL: http://api:8000     
     depends_on:
       - api
     command:

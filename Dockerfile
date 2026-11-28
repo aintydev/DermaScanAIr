@@ -37,6 +37,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 COPY utils/ ./utils/
 COPY api/ ./api/
 COPY models/ ./models/
+COPY data/processed/ ./data/processed/
 COPY assets/ ./assets/
 COPY front/ ./front/
 

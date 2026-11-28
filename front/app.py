@@ -76,6 +76,7 @@ try:
         # Récupération et stockage dans la session Streamlit
         st.session_state["model_binary_torch"] = api_config.get("model_binary_torch")
         st.session_state["model_multi_torch"] = api_config.get("model_multi_torch")
+        st.session_state["model_multi_version"] = api_config.get("model_multi_version")
 
     else:
         st.error(
@@ -124,6 +125,7 @@ if uploaded_file is not None:
                         )
 
                         if response.status_code == 200:
+
                             result = response.json()
                             prediction = result["prediction"]
                             prob_malignant = result["probability_malignant"]
@@ -178,7 +180,9 @@ if uploaded_file is not None:
 
         with col2:
             st.subheader("Résultats de l'analyse")
-            st.info(f"ℹ️ Le modèle chargé est {st.session_state['model_multi_torch']}")
+            st.info(
+                f"ℹ️ Le modèle chargé est {st.session_state["model_multi_version"]}"
+            )
 
             if st.button("Lancer l'analyse du modèle", type="primary", key="btn_multi"):
                 with st.spinner(
@@ -191,69 +195,135 @@ if uploaded_file is not None:
 
                         if response.status_code == 200:
                             result = response.json()
-                            predicted_class = result["predicted_class"]
-                            predicted_class_index = result["predicted_class_index"]
-                            confidence = result["confidence"]
-                            probabilities = result["probabilities"]
+                            subtab1, subtab2 = st.tabs(
+                                ["Prédictions brutes", "Prédictions ajustées"]
+                            )
 
-                            if predicted_class_index in CLASSE_MALIGNES:
-                                st.error(
-                                    "🚨 Diagnostic :"
-                                    f" {CLASSE_FR_PATIENT[predicted_class]} Prediction:"
-                                    f" **{confidence * 100:.2f}%**"
+                            with subtab1:
+                                st.write("Contenu des graphiques")
+
+                                predicted_class = result["predicted_class"]
+                                predicted_class_index = result["predicted_class_index"]
+                                confidence = result["confidence"]
+                                probabilities = result["probabilities"]
+
+                                if predicted_class_index in CLASSE_MALIGNES:
+                                    st.error(
+                                        "🚨 Diagnostic :"
+                                        f" {CLASSE_FR_PATIENT[predicted_class]} Prediction:"
+                                        f" **{confidence * 100:.2f}%**"
+                                    )
+                                else:
+                                    st.success(
+                                        "✅ Diagnostic :"
+                                        f" {CLASSE_FR_PATIENT[predicted_class]} Prediction:"
+                                        f" **{confidence * 100:.2f}%**"
+                                    )
+
+                                data_list = [
+                                    {
+                                        "classe": CLASSE_FR_PATIENT[classe],
+                                        "confiance": round(prob * 100, 2),
+                                        "type": (
+                                            "Malin" if classe in DIAG_MALIN else "Bénin"
+                                        ),
+                                    }
+                                    for classe, prob in probabilities.items()
+                                ]
+
+                                df = (
+                                    pd.DataFrame(data_list)
+                                    .sort_values(by="confiance", ascending=False)
+                                    .reset_index(drop=True)
                                 )
-                            else:
-                                st.success(
-                                    "✅ Diagnostic :"
-                                    f" {CLASSE_FR_PATIENT[predicted_class]} Prediction:"
-                                    f" **{confidence * 100:.2f}%**"
+
+                                st.dataframe(
+                                    df,
+                                    column_config={
+                                        "classe": st.column_config.TextColumn("Classe"),
+                                        "type": st.column_config.TextColumn("Type"),
+                                        "confiance": st.column_config.ProgressColumn(
+                                            "Confiance (%)",
+                                            min_value=0,
+                                            max_value=100,
+                                            format="%.2f%%",
+                                        ),
+                                    },
+                                    use_container_width=True,
                                 )
 
-                            data_list = [
-                                {
-                                    "classe": CLASSE_FR_PATIENT[classe],
-                                    "confiance": round(prob * 100, 2),
-                                    "type": (
-                                        "Malin" if classe in DIAG_MALIN else "Bénin"
-                                    ),
-                                }
-                                for classe, prob in probabilities.items()
-                            ]
+                                st.warning(
+                                    "⚠️ *Avertissement médical : Cet outil est une aide à la"
+                                    " décision issue d'un projet de certification et ne se"
+                                    " substitue en aucun cas à un diagnostic dermatologique"
+                                    " professionnel.*"
+                                )
+                            with subtab2:
+                                predicted_class_adj = result["predicted_class_adj"]
+                                predicted_class_adj_index = result[
+                                    "predicted_class_adj_index"
+                                ]
+                                confidence_adj = result["confidence_adj"]
+                                probabilities_adj = result["probabilities_adj"]
 
-                            df = (
-                                pd.DataFrame(data_list)
-                                .sort_values(by="confiance", ascending=False)
-                                .reset_index(drop=True)
-                            )
+                                if predicted_class_adj in CLASSE_MALIGNES:
+                                    st.error(
+                                        "🚨 Diagnostic :"
+                                        f" {CLASSE_FR_PATIENT[predicted_class_adj]} Prediction:"
+                                        f" **{confidence * 100:.2f}%**"
+                                    )
+                                else:
+                                    st.success(
+                                        "✅ Diagnostic :"
+                                        f" {CLASSE_FR_PATIENT[predicted_class_adj]} Prediction:"
+                                        f" **{confidence * 100:.2f}%**"
+                                    )
 
-                            st.dataframe(
-                                df,
-                                column_config={
-                                    "classe": st.column_config.TextColumn("Classe"),
-                                    "type": st.column_config.TextColumn("Type"),
-                                    "confiance": st.column_config.ProgressColumn(
-                                        "Confiance (%)",
-                                        min_value=0,
-                                        max_value=100,
-                                        format="%.2f%%",
-                                    ),
-                                },
-                                use_container_width=True,
-                            )
+                                data_adj_list = [
+                                    {
+                                        "classe": CLASSE_FR_PATIENT[classe],
+                                        "confiance": round(prob * 100, 2),
+                                        "type": (
+                                            "Malin" if classe in DIAG_MALIN else "Bénin"
+                                        ),
+                                    }
+                                    for classe, prob in probabilities_adj.items()
+                                ]
 
-                            st.warning(
-                                "⚠️ *Avertissement médical : Cet outil est une aide à la"
-                                " décision issue d'un projet de certification et ne se"
-                                " substitue en aucun cas à un diagnostic dermatologique"
-                                " professionnel.*"
-                            )
+                                df_adj = (
+                                    pd.DataFrame(data_adj_list)
+                                    .sort_values(by="confiance", ascending=False)
+                                    .reset_index(drop=True)
+                                )
+
+                                st.dataframe(
+                                    df_adj,
+                                    column_config={
+                                        "classe": st.column_config.TextColumn("Classe"),
+                                        "type": st.column_config.TextColumn("Type"),
+                                        "confiance": st.column_config.ProgressColumn(
+                                            "Confiance (%)",
+                                            min_value=0,
+                                            max_value=100,
+                                            format="%.2f%%",
+                                        ),
+                                    },
+                                    use_container_width=True,
+                                )
+
+                                st.warning(
+                                    "⚠️ *Avertissement médical : Cet outil est une aide à la"
+                                    " décision issue d'un projet de certification et ne se"
+                                    " substitue en aucun cas à un diagnostic dermatologique"
+                                    " professionnel.*"
+                                )
+
                         else:
                             logger.error("API Hors-ligne : %s", {response.status_code})
                             st.error(
                                 f"Erreur de l'API ({response.status_code}) :"
                                 f" {parse_api_error(response)}"
                             )
-
                     except requests.exceptions.ConnectionError:
                         logger.error("Échec de connexion à l'API sur %s", API_URL)
                         st.error(

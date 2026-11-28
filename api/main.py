@@ -6,12 +6,14 @@ import time
 from fastapi import FastAPI, File, HTTPException, UploadFile, Request
 from PIL import Image
 
+
 from api.model.models import (
     load_multiclass_model,
     predict_binaryclass,
     predict_multiclass,
 )
 from api.schemas import BinaryclassResponse, MulticlasseResponse
+from api.preprocess.images import val_transform
 from utils.constants import DIAG_COLS
 from utils.train import detecter_materiel
 
@@ -30,12 +32,12 @@ models = {}
 
 MODEL_BINARY_TORCH = os.getenv("MODEL_BINARY_TORCH")
 MODEL_MULTI_TORCH = os.getenv("MODEL_MULTI_TORCH")
+MODEL_BINARY_PATH = os.getenv("MODEL_BINARY_PATH")
+MODEL_MULTI_PATH = os.getenv("MODEL_MULTI_PATH")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    MODEL_BINARY_PATH = os.getenv("MODEL_BINARY_PATH")
-    MODEL_MULTI_PATH = os.getenv("MODEL_MULTI_PATH")
     logger.info(
         "Démarrage de l'API sur %s (%s) — chargement des modèles...",
         DEVICE,
@@ -48,6 +50,7 @@ async def lifespan(app: FastAPI):
     )
 
     try:
+
         models["binaryclass"] = load_multiclass_model(
             num_classes=2,
             model_path=MODEL_BINARY_PATH,
@@ -125,6 +128,7 @@ def get_models_config():
     return {
         "model_binary_torch": MODEL_BINARY_TORCH,
         "model_multi_torch": MODEL_MULTI_TORCH,
+        "model_multi_version": MODEL_MULTI_PATH,
     }
 
 
@@ -186,6 +190,7 @@ async def predict_multiclass_route(file: UploadFile = File(...)):
         contents = await file.read()
         image = Image.open(BytesIO(contents)).convert("RGB")
         result = predict_multiclass(
+            num_classes=8,
             model=models["multiclass"],
             image=image,
             class_names=DIAG_COLS,

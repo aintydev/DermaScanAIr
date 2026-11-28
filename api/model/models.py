@@ -1,5 +1,7 @@
+import numpy as np
 import torch
 import torch.nn as nn
+from torch.utils.data import DataLoader
 from torchvision.models import (
     EfficientNet_B0_Weights,
     efficientnet_b0,
@@ -8,9 +10,12 @@ from torchvision.models import (
     efficientnet_v2_s,
     EfficientNet_V2_S_Weights,
 )
+import torch.nn.functional as F
 
 from api.preprocess.images import val_transform
 from api.schemas import BinaryclassResponse, MulticlasseResponse
+from utils.constants import IMAGES_PATH, BATCH_SIZE, df_splits_path, splits_path
+from utils.dataset import load_data_splitted, MultiDataset
 
 
 def get_models(
@@ -117,7 +122,22 @@ def predict_binaryclass(model, image, device) -> BinaryclassResponse:
     )
 
 
+def get_predictions_and_targets(model, dataloader, device):
+    model.eval()
+    all_probs = []
+    all_targets = []
+    with torch.no_grad():
+        for imgs, targets in dataloader:
+            imgs = imgs.to(device)
+            outputs = model(imgs)
+            probs = F.softmax(outputs, dim=1)
+            all_probs.append(probs.cpu().numpy())
+            all_targets.append(targets.numpy())
+    return np.concatenate(all_probs), np.concatenate(all_targets)
+
+
 def predict_multiclass(
+    num_classes,
     model,
     image,
     class_names,
@@ -142,9 +162,62 @@ def predict_multiclass(
         for i, class_name in enumerate(class_names)
     }
 
+    # Optimisation par ajustement des proba en sortie
+    utiliser_pin_memory = device == "cuda"
+    df_data, _ = load_data_splitted(df_splits_path, splits_path)
+    _, _, df_val = (
+        df_data["df_train"],
+        df_data["df_test"],
+        df_data["df_val"],
+    )
+    val_dataset = MultiDataset(df_val, img_dir=image, transform=val_transform)
+    val_loader = DataLoader(
+        val_dataset,
+        batch_size=BATCH_SIZE,
+        shuffle=False,
+        num_workers=2,
+        pin_memory=utiliser_pin_memory,
+    )
+
+    val_probs, val_targets = get_predictions_and_targets(model, val_loader, device)
+
+    # Optimisation : Ajuster dynamiquement l'impact de chaque classe pour maximiser l'Accuracy
+    best_accuracy = 0.0
+    best_multipliers = np.ones(num_classes)
+
+    # Recherche aléatoire robuste de multiplicateurs de probabilités pour corriger le déséquilibre
+    np.random.seed(42)
+    for i in range(5000):
+        multipliers = np.random.uniform(0.1, 5.0, size=num_classes)
+        adjusted_preds = np.argmax(val_probs * multipliers, axis=1)
+        acc = (adjusted_preds == val_targets).mean()
+        if acc > best_accuracy:
+            best_accuracy = acc
+            best_multipliers = multipliers
+
+    # Application des multiplicateurs (best_multipliers)
+    probs_adjusted = probs * best_multipliers
+    # Normalisation pour que la somme des probabilités ajustées soit égale à 1 (pour affichage)
+    probs_adjusted_norm = probs_adjusted / np.sum(probs_adjusted)
+
+    # Déterminer la classe prédite ajusté
+    pred_idx_adj = int(np.argmax(probs_adjusted_norm))
+    pred_class_adj = class_names[pred_idx]
+    pred_adj_confidence = round(float(probs[pred_idx_adj].item()), 4)
+
+    # Probabilités pour chacune des classes (triées ou dans l'ordre des classes)
+    probs_adjusted_dict = {
+        class_name: round(float(val_probs[i].item()), 4)
+        for i, class_name in enumerate(class_names)
+    }
+
     return MulticlasseResponse(
         predicted_class=pred_class,
         predicted_class_index=pred_idx,
         confidence=pred_confidence,
         probabilities=probs_dict,
+        predicted_class_adj=pred_class_adj,
+        predicted_class_adj_index=pred_idx_adj,
+        confidence_adj=pred_adj_confidence,
+        probabilities_adj=probs_adjusted_dict,
     )
