@@ -3,6 +3,8 @@ import logging
 from pathlib import Path
 from PIL import Image
 import pandas as pd
+import torch
+import joblib
 import requests
 import streamlit as st
 
@@ -25,7 +27,19 @@ def get_logger() -> logging.Logger:
     return logging.getLogger("dermascanair.front")
 
 
+@st.cache_resource
+def load_multipliers():
+    # Chargement des coefficients optimisés et conversion en Tensor PyTorch
+    multipliers_np = joblib.load("best_multipliers.joblib")
+    multipliers = torch.from_numpy(
+        multipliers_np
+    ).float()  # Conversion en tenseur float32
+
+    return multipliers
+
+
 logger = get_logger()
+multipliers = load_multipliers()
 
 st.set_page_config(
     page_title="ISIC Skin Lesion Classifier", page_icon="🩺", layout="centered"

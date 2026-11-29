@@ -10,7 +10,7 @@ from torchvision.models import (
     efficientnet_v2_s,
     EfficientNet_V2_S_Weights,
 )
-import torch.nn.functional as F
+import joblib
 
 from api.preprocess.images import val_transform
 from api.schemas import BinaryclassResponse, MulticlasseResponse
@@ -137,10 +137,10 @@ def get_predictions_and_targets(model, dataloader, device):
 
 
 def predict_multiclass(
-    num_classes,
     model,
     image,
     class_names,
+    multipliers,
     device,
 ) -> MulticlasseResponse:
     model.eval()
@@ -162,52 +162,22 @@ def predict_multiclass(
         for i, class_name in enumerate(class_names)
     }
 
-    # Optimisation par ajustement des proba en sortie
-    utiliser_pin_memory = device == "cuda"
-    df_data, _ = load_data_splitted(df_splits_path, splits_path)
-    _, _, df_val = (
-        df_data["df_train"],
-        df_data["df_test"],
-        df_data["df_val"],
-    )
-    val_dataset = MultiDataset(df_val, img_dir=image, transform=val_transform)
-    val_loader = DataLoader(
-        val_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=False,
-        num_workers=2,
-        pin_memory=utiliser_pin_memory,
-    )
-
-    val_probs, val_targets = get_predictions_and_targets(model, val_loader, device)
-
-    # Optimisation : Ajuster dynamiquement l'impact de chaque classe pour maximiser l'Accuracy
-    best_accuracy = 0.0
-    best_multipliers = np.ones(num_classes)
-
-    # Recherche aléatoire robuste de multiplicateurs de probabilités pour corriger le déséquilibre
-    np.random.seed(42)
-    for i in range(5000):
-        multipliers = np.random.uniform(0.1, 5.0, size=num_classes)
-        adjusted_preds = np.argmax(val_probs * multipliers, axis=1)
-        acc = (adjusted_preds == val_targets).mean()
-        if acc > best_accuracy:
-            best_accuracy = acc
-            best_multipliers = multipliers
-
     # Application des multiplicateurs (best_multipliers)
-    probs_adjusted = probs * best_multipliers
-    # Normalisation pour que la somme des probabilités ajustées soit égale à 1 (pour affichage)
-    probs_adjusted_norm = probs_adjusted / np.sum(probs_adjusted)
+    probs_adjusted = probs * multipliers
 
-    # Déterminer la classe prédite ajusté
-    pred_idx_adj = int(np.argmax(probs_adjusted_norm))
-    pred_class_adj = class_names[pred_idx]
-    pred_adj_confidence = round(float(probs[pred_idx_adj].item()), 4)
+    # Normalisation pour obtenir une somme de 1
+    probs_adjusted_norm = probs_adjusted / torch.sum(probs_adjusted)
 
-    # Probabilités pour chacune des classes (triées ou dans l'ordre des classes)
+    # 3. Classe la plus probable (Ajustée)
+    pred_idx_adj = int(torch.argmax(probs_adjusted).item())
+    pred_class_adj = class_names[pred_idx_adj]
+    pred_adj_confidence = round(float(probs_adjusted_norm[pred_idx_adj].item()), 4)
+
+    # Dictionnaire des probabilités ajustées
     probs_adjusted_dict = {
-        class_name: round(float(val_probs[i].item()), 4)
+        class_name: round(
+            float(probs_adjusted_norm[i].item()), 4
+        )  # Correction: probs_adjusted_norm au lieu de probs
         for i, class_name in enumerate(class_names)
     }
 
