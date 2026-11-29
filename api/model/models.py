@@ -14,8 +14,20 @@ import joblib
 
 from api.preprocess.images import val_transform
 from api.schemas import BinaryclassResponse, MulticlasseResponse
-from utils.constants import IMAGES_PATH, BATCH_SIZE, df_splits_path, splits_path
-from utils.dataset import load_data_splitted, MultiDataset
+from utils.constants import best_multipliers_path
+
+
+def load_multipliers():
+    # Chargement des coefficients optimisés et conversion en Tensor PyTorch
+    multipliers_np = joblib.load(best_multipliers_path)
+    multipliers = torch.from_numpy(
+        multipliers_np
+    ).float()  # Conversion en tenseur float32
+
+    return multipliers
+
+
+multipliers = load_multipliers()
 
 
 def get_models(
@@ -140,7 +152,6 @@ def predict_multiclass(
     model,
     image,
     class_names,
-    multipliers,
     device,
 ) -> MulticlasseResponse:
     model.eval()
@@ -168,7 +179,7 @@ def predict_multiclass(
     # Normalisation pour obtenir une somme de 1
     probs_adjusted_norm = probs_adjusted / torch.sum(probs_adjusted)
 
-    # 3. Classe la plus probable (Ajustée)
+    # Classe la plus probable (Ajustée)
     pred_idx_adj = int(torch.argmax(probs_adjusted).item())
     pred_class_adj = class_names[pred_idx_adj]
     pred_adj_confidence = round(float(probs_adjusted_norm[pred_idx_adj].item()), 4)

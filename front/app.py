@@ -3,16 +3,10 @@ import logging
 from pathlib import Path
 from PIL import Image
 import pandas as pd
-import torch
-import joblib
 import requests
 import streamlit as st
 
-from utils.constants import (
-    CLASSE_FR_PATIENT,
-    CLASSE_MALIGNES,
-    DIAG_MALIN,
-)
+from utils.constants import CLASSE_FR_PATIENT, CLASSE_MALIGNES, DIAG_MALIN
 
 # Récupérer la version de l'application
 VERSION = os.getenv("APP_VERSION", "dev")
@@ -27,19 +21,8 @@ def get_logger() -> logging.Logger:
     return logging.getLogger("dermascanair.front")
 
 
-@st.cache_resource
-def load_multipliers():
-    # Chargement des coefficients optimisés et conversion en Tensor PyTorch
-    multipliers_np = joblib.load("best_multipliers.joblib")
-    multipliers = torch.from_numpy(
-        multipliers_np
-    ).float()  # Conversion en tenseur float32
-
-    return multipliers
-
-
 logger = get_logger()
-multipliers = load_multipliers()
+
 
 st.set_page_config(
     page_title="ISIC Skin Lesion Classifier", page_icon="🩺", layout="centered"
@@ -280,17 +263,17 @@ if uploaded_file is not None:
                                 confidence_adj = result["confidence_adj"]
                                 probabilities_adj = result["probabilities_adj"]
 
-                                if predicted_class_adj in CLASSE_MALIGNES:
+                                if predicted_class_adj_index in CLASSE_MALIGNES:
                                     st.error(
                                         "🚨 Diagnostic :"
                                         f" {CLASSE_FR_PATIENT[predicted_class_adj]} Prediction:"
-                                        f" **{confidence * 100:.2f}%**"
+                                        f" **{confidence_adj * 100:.2f}%**"
                                     )
                                 else:
                                     st.success(
                                         "✅ Diagnostic :"
                                         f" {CLASSE_FR_PATIENT[predicted_class_adj]} Prediction:"
-                                        f" **{confidence * 100:.2f}%**"
+                                        f" **{confidence_adj * 100:.2f}%**"
                                     )
 
                                 data_adj_list = [

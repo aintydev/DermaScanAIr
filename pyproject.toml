@@ -1,6 +1,6 @@
 [project]
 name = "dermascanair"
-version = "0.7.3"
+version = "0.7.4"
 description = "Solution de prédiction de lésions cutanées par IA afin de rendre d'aider le practicien de santé d'orienter le patient vers un spécialiste."
 readme = "README.md"
 authors = [

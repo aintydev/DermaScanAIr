@@ -39,6 +39,9 @@ metadata_training_path = Path(
 df_splits_path = Path(
     os.getenv("DF_SPLITS_PATH", DATA_PROCESSED_PATH / "df_splits.joblib")
 )
+best_multipliers_path = Path(
+    os.getenv("DF_SPLITS_PATH", MODELS_PATH / "best_multipliers.joblib")
+)
 splits_path = Path(os.getenv("SPLITS_PATH", DATA_PROCESSED_PATH / "splits.joblib"))
 splits_images_path = Path(
     os.getenv("SPLITS_IMAGES_PATH", DATA_PROCESSED_PATH / "split_images.json")

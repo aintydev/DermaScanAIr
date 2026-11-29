@@ -190,7 +190,6 @@ async def predict_multiclass_route(file: UploadFile = File(...)):
         contents = await file.read()
         image = Image.open(BytesIO(contents)).convert("RGB")
         result = predict_multiclass(
-            num_classes=8,
             model=models["multiclass"],
             image=image,
             class_names=DIAG_COLS,
