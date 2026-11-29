@@ -375,6 +375,40 @@ def train(
         val_dataset = BinaryDataset(
             df_val, img_dir=str(IMAGES_PATH), transform=val_transform
         )
+
+        # 1. Count negative (Benign = 0) and positive (Malignant = 1) samples
+        num_negatives = (df_train["target_mal"] == 0).sum()
+        num_positives = (df_train["target_mal"] == 1).sum()
+
+        # 2. Calculate the ratio
+        pos_weight_value = num_negatives / num_positives
+
+        # 3. Convert to a PyTorch tensor of shape [1] and move it to your device (GPU/CPU)
+        pos_weight = torch.tensor([pos_weight_value], dtype=torch.float32).to(DEVICE)
+
+        print(f"Benign cases (0): {num_negatives}")
+        print(f"Malignant cases (1): {num_positives}")
+        print(f"Computed pos_weight: {pos_weight_value:.4f}")
+
+        # 4. Initialize BCEWithLogitsLoss with the pos_weight
+        criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+
+        # Instanciation des DataLoaders
+        train_loader = DataLoader(
+            train_dataset,
+            batch_size=BATCH_SIZE,
+            shuffle=True,
+            num_workers=2,
+            pin_memory=utiliser_pin_memory,
+        )
+        val_loader = DataLoader(
+            val_dataset,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=2,
+            pin_memory=utiliser_pin_memory,
+        )
+
     else:
         train_dataset = TargetedAugmentedDataset(
             df=train_subset_df,
@@ -387,37 +421,37 @@ def train(
             val_subset_df, img_dir=IMAGES_PATH, transform=val_transform
         )
 
-    # --- GESTION DU DÉSÉQUILIBRE DE CLASSES ---
-    # Calculer les poids pour chaque classe (inverse de la fréquence)
-    targets = train_subset_df["target"].to_numpy(dtype=np.int64)
-    class_sample_count = np.array(
-        [len(np.where(targets == t)[0]) for t in np.unique(targets)]
-    )
-    weight = 1.0 / class_sample_count
-    samples_weight = np.array([weight[t] for t in targets])
+        # --- GESTION DU DÉSÉQUILIBRE DE CLASSES ---
+        # Calculer les poids pour chaque classe (inverse de la fréquence)
+        targets = train_subset_df["target"].to_numpy(dtype=np.int64)
+        class_sample_count = np.array(
+            [len(np.where(targets == t)[0]) for t in np.unique(targets)]
+        )
+        weight = 1.0 / class_sample_count
+        samples_weight = np.array([weight[t] for t in targets])
 
-    samples_weight = torch.from_numpy(samples_weight).double()
-    sampler = WeightedRandomSampler(samples_weight.tolist(), len(samples_weight))
+        samples_weight = torch.from_numpy(samples_weight).double()
+        sampler = WeightedRandomSampler(samples_weight.tolist(), len(samples_weight))
 
-    # Instanciation des DataLoaders
-    train_loader = DataLoader(
-        train_dataset,
-        batch_size=BATCH_SIZE,
-        sampler=sampler,
-        num_workers=2,
-        pin_memory=utiliser_pin_memory,
-    )
-    val_loader = DataLoader(
-        val_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=False,
-        num_workers=2,
-        pin_memory=utiliser_pin_memory,
-    )
+        # Instanciation des DataLoaders
+        train_loader = DataLoader(
+            train_dataset,
+            batch_size=BATCH_SIZE,
+            sampler=sampler,
+            num_workers=2,
+            pin_memory=utiliser_pin_memory,
+        )
+        val_loader = DataLoader(
+            val_dataset,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=2,
+            pin_memory=utiliser_pin_memory,
+        )
 
-    # S'assurer que le critère utilisé est bien notre Focal Loss définie précédemment
-    class_weights_tensor = torch.FloatTensor(weight).to(DEVICE)
-    criterion = FocalLoss(alpha=class_weights_tensor, gamma=2.0, reduction="mean")
+        # S'assurer que le critère utilisé est bien notre Focal Loss définie précédemment
+        class_weights_tensor = torch.FloatTensor(weight).to(DEVICE)
+        criterion = FocalLoss(alpha=class_weights_tensor, gamma=2.0, reduction="mean")
 
     # criterion = build_criterion(
     #    labels=df_train["target_mal"].to_numpy(),
