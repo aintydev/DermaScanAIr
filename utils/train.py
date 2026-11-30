@@ -1,5 +1,6 @@
 import os, random
 import time
+from datetime import datetime
 import numpy as np
 import pandas as pd
 import torch
@@ -7,6 +8,7 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.utils.tensorboard import SummaryWriter
 from torch.utils.data import DataLoader, WeightedRandomSampler
+import torch.nn.functional as F
 
 from sklearn.metrics import roc_auc_score
 
@@ -265,7 +267,10 @@ def train_full_model(
     """Boucle d'entraînement complète avec suivi, checkpointing et early stopping."""
 
     # 1. Initialisation de TensorBoard (génère un dossier 'runs/')
-    writer = SummaryWriter(log_dir="runs/multi_experiment")
+    model_name = os.path.splitext(os.path.basename(model_save_path))[0]
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    log_dir = os.path.join("runs", f"{model_name}_{timestamp}")
+    writer = SummaryWriter(log_dir=log_dir)
 
     # 2. On arrete si on peut
     early_stopping = EarlyStopping(
@@ -342,7 +347,6 @@ def train_full_model(
 def train(
     num_classes: int = 2,
     device: str | torch.device = "cpu",
-    use_class_weights: bool = False,
     models_path: str = str(best_binary_model_500),
     torch_model: str = "eff_b0",
     subset: int = 500,
@@ -355,6 +359,7 @@ def train(
     print(f"🚀 Utilisation du périphérique : {device}")
 
     utiliser_pin_memory = device == "cuda"
+    target_col = "target_mal" if num_classes == 2 else "target"
 
     # Instanciation des Datasets
     if fullset:
@@ -362,10 +367,10 @@ def train(
         val_subset_df = df_val
     else:
         train_subset_df = get_sous_ensemble(
-            df_train, target_col="target_mal", n_per_class=subset
+            df_train, target_col=target_col, n_per_class=subset
         )
         val_subset_df = get_sous_ensemble(
-            df_val, target_col="target_mal", n_per_class=subset // 4
+            df_val, target_col=target_col, n_per_class=subset // 4
         )
 
     if num_classes == 2:
@@ -420,7 +425,6 @@ def train(
         val_dataset = MultiDataset(
             val_subset_df, img_dir=IMAGES_PATH, transform=val_transform
         )
-
         # --- GESTION DU DÉSÉQUILIBRE DE CLASSES ---
         # Calculer les poids pour chaque classe (inverse de la fréquence)
         targets = train_subset_df["target"].to_numpy(dtype=np.int64)
@@ -448,17 +452,9 @@ def train(
             num_workers=2,
             pin_memory=utiliser_pin_memory,
         )
-
         # S'assurer que le critère utilisé est bien notre Focal Loss définie précédemment
         class_weights_tensor = torch.FloatTensor(weight).to(DEVICE)
         criterion = FocalLoss(alpha=class_weights_tensor, gamma=2.0, reduction="mean")
-
-    # criterion = build_criterion(
-    #    labels=df_train["target_mal"].to_numpy(),
-    #    num_classes=2,
-    #    device=DEVICE,
-    #    use_class_weights=use_class_weights,
-    # )
 
     # --- INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
     # Phase 1 : Backbone gelé (Linear Probing)
@@ -533,7 +529,6 @@ if __name__ == "__main__":
         train(
             num_classes=2,
             device=DEVICE,
-            use_class_weights=True,
             models_path=str(best_binary_model_500),
             df_train=df_train,
             df_val=df_val,
