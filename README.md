@@ -1,7 +1,33 @@
-## DERMASCANAIR ###
+##DERMASCANAIR##
 
 
 ```shell
+DermaScanAIr/
+├── README.md              # ce fichier
+├── pyproject.toml         # dépendances (fastapi, scikit-learn, tensorflow, pillow...)
+├── uv.lock                # versions figées
+├── .python-version        # Python utilisé par uv (3.13, comme l'image Docker)
+├── Dockerfile             
+├── docker-composer.yml    # orchestrateur des composants de l'application
+├── .dockerignore
+├── run.sh                 # supprime la session docker en cours, build et le lance (FastAPI + Streamlit) 
+├── app/
+│   ├── __init__.py
+│   ├── main.py            # routes FastAPI, chargement des modèles
+│   ├── schemas.py         # schémas Pydantic (requêtes / réponses)
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── text_model.py  # TF-IDF + LogisticRegression
+│   │   └── image_model.py # CNN Keras MNIST
+│   └── preprocess/
+│       ├── __init__.py
+│       ├── text.py        # nettoyage du texte
+│       └── image.py       # image → tableau 28x28
+├── examples/examples/     # images de test (2.png, 4.png, 5.png, mnist_examples.png)
+├── .venv/                 # créé par uv (non versionné)
+└── image_model.keras      # généré au 1er lancement (non versionné)
+
+
 ##### ENTRAINEMENT
 python src/train.py
 
