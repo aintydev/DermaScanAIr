@@ -3,6 +3,8 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 from torchvision.models import (
+    resnet50,
+    ResNet50_Weights,
     EfficientNet_B0_Weights,
     efficientnet_b0,
     convnext_tiny,
@@ -37,10 +39,10 @@ def get_models(
     dropout_p: float = 0.3,
     torch_model: str = "eff_b0",
 ) -> nn.Module:
-    """Instancie un modèle EfficientNet-B0 adapté pour le dataset ISIC 2019.
+    """Instancie un modèle adapté pour le dataset ISIC 2019.
 
     Args:
-        num_classes (int):2 pour une classification binaire (Bénin vs Malin), ou
+        num_classes (int): 2 pour une classification binaire (Bénin vs Malin), ou
           N pour du multi-classe.
         freeze_backbone (bool): Si True, gèle les couches convolutives (pour le
           Linear Probing initial).
@@ -59,6 +61,10 @@ def get_models(
         weights = EfficientNet_V2_S_Weights.DEFAULT if pretrained else None
         model = efficientnet_v2_s(weights=weights)
         print("--------- [Model] EfficientNet_V2_S ---------------------------------")
+    elif torch_model == "res_50":
+        weights = ResNet50_Weights.DEFAULT if pretrained else None
+        model = resnet50(weights=weights)
+        print("--------- [Model] ResNet50 -------------------------------------")
     elif torch_model == "convnext_tiny":
         weights = ConvNeXt_Tiny_Weights.DEFAULT if pretrained else None
         model = convnext_tiny(weights=weights)
@@ -72,12 +78,12 @@ def get_models(
     if freeze_backbone:
         for param in model.parameters():
             param.requires_grad = False
-        print("🔒 Backbone gelé - Transfer Learning - Phase 1.----------------------")
+        print(" Backbone gelé - Transfer Learning - Phase 1.----------------------")
         print("--------------------     LINEAR PROBING    --------------------------")
     else:
         for param in model.parameters():
             param.requires_grad = True
-        print("🔓 [Models] Backbone entièrement dégélé - Phase 2--------------------")
+        print(" Backbone entièrement dégélé - Phase 2--------------------")
         print("--------------------     FINE-TUNING       --------------------------")
 
     # 3. Adaptation de la tête de classification (Classifier Head)
@@ -95,7 +101,7 @@ def get_models(
             nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, out_features)
         )
 
-    print(f"🎯 [Models] Tête de classification adaptée pour {out_features} classe(s).")
+    print(f"Tête de classification adaptée pour {out_features} classe(s).")
     return model
 
 
@@ -132,20 +138,6 @@ def predict_binaryclass(model, image, device) -> BinaryclassResponse:
         probability_malignant=round(probability, 4),
         probability_benign=round(1.0 - probability, 4),
     )
-
-
-def get_predictions_and_targets(model, dataloader, device):
-    model.eval()
-    all_probs = []
-    all_targets = []
-    with torch.no_grad():
-        for imgs, targets in dataloader:
-            imgs = imgs.to(device)
-            outputs = model(imgs)
-            probs = F.softmax(outputs, dim=1)
-            all_probs.append(probs.cpu().numpy())
-            all_targets.append(targets.numpy())
-    return np.concatenate(all_probs), np.concatenate(all_targets)
 
 
 def predict_multiclass(
