@@ -57,14 +57,14 @@ def get_models(
         out_features = num_classes
 
     # 1. Chargement du backbone pré-entraîné
-    if torch_model == "eff_v2s":
+    if torch_model == "resnet50":
+        weights = ResNet50_Weights.DEFAULT if pretrained else None
+        model = resnet50(weights=weights)
+        print("--------- [Model] ResNet-50 -----------------------------------------")
+    elif torch_model == "eff_v2s":
         weights = EfficientNet_V2_S_Weights.DEFAULT if pretrained else None
         model = efficientnet_v2_s(weights=weights)
         print("--------- [Model] EfficientNet_V2_S ---------------------------------")
-    elif torch_model == "res_50":
-        weights = ResNet50_Weights.DEFAULT if pretrained else None
-        model = resnet50(weights=weights)
-        print("--------- [Model] ResNet50 -------------------------------------")
     elif torch_model == "convnext_tiny":
         weights = ConvNeXt_Tiny_Weights.DEFAULT if pretrained else None
         model = convnext_tiny(weights=weights)
@@ -86,22 +86,30 @@ def get_models(
         print(" Backbone entièrement dégélé - Phase 2--------------------")
         print("--------------------     FINE-TUNING       --------------------------")
 
-    # 3. Adaptation de la tête de classification (Classifier Head)
-    # EfficientNet possède un bloc séquentiel 'classifier' dont le second élément est la couche Linear.
-    in_features = next(
-        layer.in_features for layer in model.classifier if isinstance(layer, nn.Linear)
-    )
-
-    if torch_model == "convnext_tiny":
-        model.classifier[2] = nn.Sequential(
+    # 3. Adaptation de la tête de classification
+    if torch_model == "resnet50":
+        in_features = model.fc.in_features
+        model.fc = nn.Sequential(
             nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, out_features)
         )
     else:
-        model.classifier[1] = nn.Sequential(
-            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, out_features)
+        in_features = next(
+            layer.in_features
+            for layer in model.classifier
+            if isinstance(layer, nn.Linear)
         )
+        if torch_model == "convnext_tiny":
+            model.classifier[2] = nn.Sequential(
+                nn.Dropout(p=dropout_p, inplace=True),
+                nn.Linear(in_features, out_features),
+            )
+        else:
+            model.classifier[1] = nn.Sequential(
+                nn.Dropout(p=dropout_p, inplace=True),
+                nn.Linear(in_features, out_features),
+            )
 
-    print(f"Tête de classification adaptée pour {out_features} classe(s).")
+    print(f" Tête de classification adaptée pour {out_features} classe(s).")
     return model
 
 
