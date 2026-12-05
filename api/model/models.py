@@ -137,8 +137,8 @@ def predict_binaryclass(model, image, device) -> BinaryclassResponse:
         output = model(input_tensor)
         probability = torch.sigmoid(output).item()  # Probabilité entre 0 et 1
 
-    # Décision binaire (Seuil à 0.5)
-    predicted_class = "Malin" if probability >= 0.5 else "Bénin"
+    # Décision binaire (Seuil à 0.45)
+    predicted_class = "Malin" if probability >= 0.45 else "Bénin"
 
     # Réponse JSON renvoyée au client
     return BinaryclassResponse(
@@ -164,8 +164,10 @@ def predict_multiclass(
 
     # Classe la plus probable
     pred_idx = int(torch.argmax(probs).item())
-    pred_class = class_names[pred_idx]
     pred_confidence = round(float(probs[pred_idx].item()), 4)
+    pred_class = (
+        class_names[pred_idx] if pred_confidence >= 0.65 else "Indéterminée"
+    )  # Seuil de confiance pour déterminer une classe
 
     # Probabilités pour chacune des classes (triées ou dans l'ordre des classes)
     probs_dict = {
@@ -181,8 +183,10 @@ def predict_multiclass(
 
     # Classe la plus probable (Ajustée)
     pred_idx_adj = int(torch.argmax(probs_adjusted).item())
-    pred_class_adj = class_names[pred_idx_adj]
     pred_adj_confidence = round(float(probs_adjusted_norm[pred_idx_adj].item()), 4)
+    pred_class_adj = (
+        class_names[pred_idx_adj] if pred_adj_confidence >= 0.65 else "Indéterminée"
+    )  # Seuil de confiance pour déterminer une classe ajustée
 
     # Dictionnaire des probabilités ajustées
     probs_adjusted_dict = {

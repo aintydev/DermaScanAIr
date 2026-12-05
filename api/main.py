@@ -132,7 +132,7 @@ def get_models_config():
     }
 
 
-# 6. Route principale de prédiction
+# 6. Route de prédiction classe binaire
 @app.post("/predict/binaire", response_model=BinaryclassResponse)
 async def predict_binary_route(file: UploadFile = File(...)):
     if not file.content_type or not file.content_type.startswith("image/"):
@@ -170,7 +170,7 @@ async def predict_binary_route(file: UploadFile = File(...)):
         )
 
 
-# 6. Route principale de prédiction
+# 6. Route de prédiction multiclasse
 @app.post("/predict/multi", response_model=MulticlasseResponse)
 async def predict_multiclass_route(file: UploadFile = File(...)):
     if not file.content_type or not file.content_type.startswith("image/"):

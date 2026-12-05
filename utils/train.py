@@ -172,49 +172,6 @@ class EarlyStopping:
                 self.early_stop = True
 
 
-# La Focal Loss réduit l'impact des exemples faciles (comme les nombreux cas de NV - Grains de beauté) et force le modèle à se concentrer sur les cas difficiles ou sous-représentés (comme SCC ou AK).
-class FocalLoss(nn.Module):
-    def __init__(self, alpha=None, gamma=2.0, reduction="mean"):
-        """
-        alpha: Tenseur de poids pour chaque classe (optionnel, de taille num_classes).
-        gamma: Facteur de focalisation (focusing parameter). Plus gamma est élevé,
-               plus on pénalise les erreurs sur les classes difficiles.
-        """
-        super(FocalLoss, self).__init__()
-        self.alpha = alpha
-        self.gamma = gamma
-        self.reduction = reduction
-
-    def forward(self, inputs, targets):
-        # Calculer le log_softmax classique
-        log_prob = F.log_softmax(inputs, dim=-1)
-        prob = torch.exp(log_prob)
-
-        # Rassembler les log-probabilités de la classe cible
-        log_prob_target = log_prob.gather(dim=-1, index=targets.unsqueeze(-1)).squeeze(
-            -1
-        )
-        prob_target = prob.gather(dim=-1, index=targets.unsqueeze(-1)).squeeze(-1)
-
-        # Calcul du terme focal (1 - p_t)^gamma
-        focal_weight = (1.0 - prob_target) ** self.gamma
-        loss = -focal_weight * log_prob_target
-
-        # Appliquer les poids de classe alpha si fournis
-        if self.alpha is not None:
-            # S'assurer que les poids de classe sont sur le bon device
-            alpha_device = self.alpha.to(inputs.device)
-            alpha_weight = alpha_device.gather(dim=-1, index=targets)
-            loss = alpha_weight * loss
-
-        if self.reduction == "mean":
-            return loss.mean()
-        elif self.reduction == "sum":
-            return loss.sum()
-        else:
-            return loss
-
-
 def build_criterion(
     labels: np.ndarray | torch.Tensor,
     num_classes: int = 2,
@@ -425,23 +382,12 @@ def train(
         val_dataset = MultiDataset(
             val_subset_df, img_dir=IMAGES_PATH, transform=val_transform
         )
-        # --- GESTION DU DÉSÉQUILIBRE DE CLASSES ---
-        # Calculer les poids pour chaque classe (inverse de la fréquence)
-        targets = train_subset_df["target"].to_numpy(dtype=np.int64)
-        class_sample_count = np.array(
-            [len(np.where(targets == t)[0]) for t in np.unique(targets)]
-        )
-        weight = 1.0 / class_sample_count
-        samples_weight = np.array([weight[t] for t in targets])
-
-        samples_weight = torch.from_numpy(samples_weight).double()
-        sampler = WeightedRandomSampler(samples_weight.tolist(), len(samples_weight))
 
         # Instanciation des DataLoaders
         train_loader = DataLoader(
             train_dataset,
             batch_size=BATCH_SIZE,
-            sampler=sampler,
+            shuffle=True,
             num_workers=2,
             pin_memory=utiliser_pin_memory,
         )
@@ -452,9 +398,13 @@ def train(
             num_workers=2,
             pin_memory=utiliser_pin_memory,
         )
-        # S'assurer que le critère utilisé est bien notre Focal Loss définie précédemment
-        class_weights_tensor = torch.FloatTensor(weight).to(DEVICE)
-        criterion = FocalLoss(alpha=class_weights_tensor, gamma=2.0, reduction="mean")
+        # C
+        criterion = build_criterion(
+            labels=df_train["target"].to_numpy(),
+            num_classes=num_classes,
+            device=DEVICE,
+            use_class_weights=True,
+        )
 
     # --- INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
     # Phase 1 : Backbone gelé (Linear Probing)
