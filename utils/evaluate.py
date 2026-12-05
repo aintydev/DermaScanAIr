@@ -184,13 +184,17 @@ def evaluate_model_dl(model, test_loader, device):
     acc = accuracy_score(all_labels, all_preds)
     print(f"Test Accuracy : {acc:.4f}\n")
 
-    print("Rapport de classification détaillé :")
-    print(
-        classification_report(
-            all_labels, all_preds, target_names=DIAG_COLS, zero_division=0
-        )
+    cr = classification_report(
+        all_labels, all_preds, target_names=DIAG_COLS, zero_division=0
     )
+    print("Rapport de classification détaillé :")
+    print(cr)
 
     cm = confusion_matrix(all_labels, all_preds)
 
-    return {"auc": auc, "accuracy": acc, "confusion_matrix": cm}
+    return {
+        "auc": auc,
+        "accuracy": acc,
+        "confusion_matrix": cm,
+        "classification_report": cr,
+    }

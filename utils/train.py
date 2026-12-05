@@ -281,13 +281,13 @@ def train_full_model(
         if val_auc > best_val_auc:
             best_val_auc = val_auc
             torch.save(model.state_dict(), model_save_path)
-            print(f"💾 Nouveau meilleur modèle sauvegardé ! (AUC: {val_auc:.4f})")
+            print(f" Nouveau meilleur modèle sauvegardé ! (AUC: {val_auc:.4f})")
 
         # Vérification de l'Early Stopping
         early_stopping(val_auc)
         if early_stopping.early_stop:
             print(
-                "\n🛑 Early stopping déclenché : Arrêt anticipé de l'entraînement pour"
+                "\n Early stopping déclenché : Arrêt anticipé de l'entraînement pour"
                 " éviter le surapprentissage."
             )
             break
@@ -486,5 +486,5 @@ if __name__ == "__main__":
 
     except FileNotFoundError:
         print(
-            "❌ Erreur : Les dataframes d'entraînement ou de validation sont introuvables."
+            " Erreur : Les dataframes d'entraînement ou de validation sont introuvables."
         )

@@ -6,34 +6,46 @@ DermaScanAIr/
 ├── README.md              # ce fichier
 ├── pyproject.toml         # dépendances (fastapi, scikit-learn, tensorflow, pillow...)
 ├── uv.lock                # versions figées
+├── .venv/                 # créé par uv (non versionné)
 ├── .python-version        # Python utilisé par uv (3.13, comme l'image Docker)
 ├── Dockerfile             
 ├── docker-composer.yml    # orchestrateur des composants de l'application
-├── .dockerignore
+├── .gitignore
 ├── run.sh                 # supprime la session docker en cours, build et le lance (FastAPI + Streamlit) 
-├── app/
+├── api/
 │   ├── __init__.py
 │   ├── main.py            # routes FastAPI, chargement des modèles
 │   ├── schemas.py         # schémas Pydantic (requêtes / réponses)
-│   ├── models/
+│   ├── model/
 │   │   ├── __init__.py
-│   │   ├── text_model.py  # TF-IDF + LogisticRegression
-│   │   └── image_model.py # CNN Keras MNIST
+│   │   └── models.py      # fonction pour gérer un modèle
 │   └── preprocess/
 │       ├── __init__.py
-│       ├── text.py        # nettoyage du texte
-│       └── image.py       # image → tableau 28x28
-├── examples/examples/     # images de test (2.png, 4.png, 5.png, mnist_examples.png)
-├── .venv/                 # créé par uv (non versionné)
-└── image_model.keras      # généré au 1er lancement (non versionné)
+│       └── images.py      # image → tableau 28x28
+├── front/
+│   └── app.py             # Front Streamlit
+├── models/
+│   └── *.pth              # Modèles sauvegardés
+├── notebooks/
+│   └── *.py               # Notebooks de la formation, EDA en ML, Entrainements en DP
+├── tests/
+│   └── *.py               # Test unitaires
+├── utils/
+│   ├── __init__.py
+│   ├── constants.py
+│   ├── dataset.py
+│   ├── evaluate.py
+│   ├── train.py
+│   └── xai.py              # utilitaires pour afficher comment voit le modèle sur une image
+└── 
 
 | Élément | Rôle |
 |---|---|
-| `app/main.py` | Routes `/health`, `/predict/text`, `/predict/image` |
-| `app/schemas.py` | `TextRequest`, `TextResponse`, `ImageResponse` |
-| `app/models/` | Création, chargement et prédiction de chaque modèle |
-| `app/preprocess/` | Prétraitements séparés des modèles |
-| `examples/` | Images pour tester `/predict/image` |
+| `api/main.py` | Routes `/health`, `/predict/text`, `/predict/image` |
+| `api/schemas.py` | `TextRequest`, `TextResponse`, `ImageResponse` |
+| `api/models/` | Création, chargement et prédiction de chaque modèle |
+| `api/preprocess/` | Prétraitements séparés des modèles |
+| `front/` | Interfaçage avec `Streamlit` |
 ```
 
 ##### ENTRAINEMENT
