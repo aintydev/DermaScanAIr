@@ -301,6 +301,35 @@ def train_full_model(
     return history
 
 
+def getSampler(df, target_col="target_mal"):
+    """Crée un WeightedRandomSampler pour gérer le déséquilibre des classes.
+
+    Args:
+        df (pd.DataFrame): DataFrame contenant les labels.
+        target_col (str): Nom de la colonne contenant les labels.
+
+    Returns:
+        WeightedRandomSampler: Sampler pour le DataLoader.
+    """
+    # Récupérer les étiquettes (targets) de l'ensemble d'entraînement
+    targets = df[target_col].to_numpy()
+
+    # Compter les occurrences de chaque classe
+    class_sample_count = np.bincount(targets)
+    # Calculer les poids de classe (inversement proportionnels à la fréquence)
+    class_weights = 1.0 / class_sample_count
+    # Assigner un poids individuel à chaque échantillon du dataset
+    sample_weights = class_weights[targets]
+    sample_weights = torch.from_numpy(sample_weights).double()
+
+    # Créer le WeightedRandomSampler
+    # num_samples correspond au nombre total d'images qu'on veut voir défiler par époque
+    sampler = WeightedRandomSampler(
+        weights=sample_weights, num_samples=len(sample_weights), replacement=True
+    )
+    return sampler
+
+
 def train(
     num_classes: int = 2,
     device: str | torch.device = "cpu",
@@ -382,12 +411,12 @@ def train(
         val_dataset = MultiDataset(
             val_subset_df, img_dir=IMAGES_PATH, transform=val_transform
         )
-
+        sampler = getSampler(train_subset_df, target_col=target_col)
         # Instanciation des DataLoaders
         train_loader = DataLoader(
             train_dataset,
             batch_size=BATCH_SIZE,
-            shuffle=True,
+            sampler=sampler,
             num_workers=2,
             pin_memory=utiliser_pin_memory,
         )

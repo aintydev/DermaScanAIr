@@ -19,19 +19,6 @@ from api.schemas import BinaryclassResponse, MulticlasseResponse
 from utils.constants import best_multipliers_path
 
 
-def load_multipliers():
-    # Chargement des coefficients optimisés et conversion en Tensor PyTorch
-    multipliers_np = joblib.load(best_multipliers_path)
-    multipliers = torch.from_numpy(
-        multipliers_np
-    ).float()  # Conversion en tenseur float32
-
-    return multipliers
-
-
-multipliers = load_multipliers()
-
-
 def get_models(
     num_classes: int = 8,
     freeze_backbone: bool = True,
