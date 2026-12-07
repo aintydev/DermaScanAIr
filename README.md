@@ -1,8 +1,13 @@
 ## DERMASCANAIR 
 
+Application DermaScanAIr a pour objectif d'analyser automatiquement des photographies de nævus mélanocytaires (grains de beauté) et de lésions cutanées afin d'en évaluer le niveau de risque potentiel.
 
+Cette assistance à la décision a pour vocation de faciliter le travail des dermatologues en leur permettant de prioriser l'analyse des dossiers les plus sensibles. Toutefois, la solution ne se substituera en aucun cas à l'expertise médicale : le praticien conservera l'entière responsabilité de l'interprétation des résultats, de leur validation et de l'établissement du diagnostic final.
 
+Une interface en Streamlit est proposée à travers une adresse en localhost ou déployable avec docker sur un hébergeur.
+Une solution de FastAPI pour exposer les endpoints des services de l'application.
 
+L'arborescence du projet est le suivant :
 
 ```text
 DermaScanAIr/
@@ -61,7 +66,7 @@ uvicorn api.app:app --reload --host 127.0.0.1 --port 8000
 streamlit run app_ui.py
 
 ###################
-## Lancer avec docker
+## Tout en un : Lancer avec docker
 ./run.sh
 
 ## http://localhost:8501

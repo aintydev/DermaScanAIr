@@ -150,7 +150,10 @@ async def predict_binary_route(file: UploadFile = File(...)):
         contents = await file.read()
         image = Image.open(BytesIO(contents)).convert("RGB")
         result = predict_binaryclass(
-            model=models["binaryclass"], image=image, device=DEVICE
+            model=models["binaryclass"],
+            image=image,
+            decision_threshold=0.60,
+            device=DEVICE,
         )
         elapsed_ms = (time.perf_counter() - start) * 1000
         logger.info(

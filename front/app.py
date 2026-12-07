@@ -130,11 +130,23 @@ if uploaded_file is not None:
                             prediction = result["prediction"]
                             prob_malignant = result["probability_malignant"]
                             prob_benign = result["probability_benign"]
+                            medical_decision = result["medical_decision"]
+                            decision_threshold = result["decision_threshold"]
 
-                            if prediction == "Malin":
-                                st.error(f" Diagnostic : **{prediction}**")
+                            if prob_malignant >= decision_threshold:
+                                st.success(
+                                    f" Seuil de confiance : {decision_threshold * 100:.2f}%"
+                                    f" - {medical_decision}"
+                                )
+                                if prediction == "Malin":
+                                    st.error(f" Diagnostic : **{prediction}**")
+                                else:
+                                    st.success(f" Diagnostic : **{prediction}**")
                             else:
-                                st.success(f" Diagnostic : **{prediction}**")
+                                st.error(
+                                    f" Seuil de confiance : {decision_threshold * 100:.2f}%"
+                                    f" - {medical_decision}"
+                                )
 
                             st.metric(
                                 label="Score de Malignité",

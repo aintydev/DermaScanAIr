@@ -114,7 +114,9 @@ def load_multiclass_model(num_classes, model_path, torch_model, device):
     return model
 
 
-def predict_binaryclass(model, image, device) -> BinaryclassResponse:
+def predict_binaryclass(
+    model, image, decision_threshold, device
+) -> BinaryclassResponse:
     # Application des transformations PyTorch
     input_tensor = val_transform(image).unsqueeze(0).to(device)
 
@@ -124,13 +126,19 @@ def predict_binaryclass(model, image, device) -> BinaryclassResponse:
         probability = torch.sigmoid(output).item()  # Probabilité entre 0 et 1
 
     # Décision binaire (Seuil à 0.45)
-    predicted_class = "Malin" if probability >= 0.45 else "Bénin"
-
+    predicted_class = "Malin" if probability > 0.5 else "Bénin"
+    medical_decision = (
+        "Seuil atteint : décision médicale possible"
+        if probability >= decision_threshold
+        else "Seuil non atteint : vigilence requise"
+    )  # Seuil de confiance pour déterminer une classe
     # Réponse JSON renvoyée au client
     return BinaryclassResponse(
         prediction=predicted_class,
         probability_malignant=round(probability, 4),
         probability_benign=round(1.0 - probability, 4),
+        medical_decision=medical_decision,
+        decision_threshold=decision_threshold,
     )
 
 

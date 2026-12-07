@@ -6,6 +6,8 @@ class BinaryclassResponse(BaseModel):
     prediction: str
     probability_malignant: float
     probability_benign: float
+    medical_decision: str
+    decision_threshold: float
 
 
 class MulticlasseResponse(BaseModel):
