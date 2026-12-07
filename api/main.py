@@ -193,6 +193,7 @@ async def predict_multiclass_route(file: UploadFile = File(...)):
             model=models["multiclass"],
             image=image,
             class_names=DIAG_COLS,
+            decision_threshold=0.65,
             device=DEVICE,
         )
         elapsed_ms = (time.perf_counter() - start) * 1000
