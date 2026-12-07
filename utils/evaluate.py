@@ -12,71 +12,7 @@ from sklearn.metrics import (
 )
 import torch
 
-from src.dermascanair.constants import DIAG_COLS
-
-
-def evaluate_model(model, X_test, y_test, diag, target_names_dict):
-    """Métriques clés + matrice de confusion.
-
-    Contexte médical : privilégier la balanced accuracy / sensibilité plutôt que
-    l'accuracy brute.
-    """
-    y_pred = model.predict(X_test)
-
-    print(f"Balanced accuracy : {balanced_accuracy_score(y_test, y_pred):.3f}")
-    print(f"F1 (macro)        : {f1_score(y_test, y_pred, average='macro'):.3f}")
-
-    active_labels = np.unique(np.concatenate([y_test, y_pred]))
-    active_names = [target_names_dict[diag[i]] for i in active_labels]
-
-    # Recherche dynamique de la classe MEL si présente
-    if "MEL" in diag:
-        mel_index = list(diag).index("MEL")
-        if mel_index in active_labels:
-            mel_recall = recall_score(
-                y_test, y_pred, labels=[mel_index], average="macro", zero_division=0
-            )
-            print(f"Recall (Sensibilité) pour la classe MEL : {mel_recall * 100:.2f}%")
-
-    print("\nRapport de classification :")
-    print(
-        classification_report(
-            y_test,
-            y_pred,
-            labels=active_labels,
-            target_names=active_names,
-            zero_division=0,
-        )
-    )
-
-    cm = confusion_matrix(y_test, y_pred, labels=active_labels)
-
-    fig, ax = plt.subplots(figsize=(8, 6))
-    image = ax.imshow(cm, interpolation="nearest", cmap="Blues")
-    fig.colorbar(image, ax=ax)
-    ax.set_xticks(np.arange(len(active_names)), labels=active_names)
-    ax.set_yticks(np.arange(len(active_names)), labels=active_names)
-    threshold = cm.max() / 2 if cm.size else 0
-    for row in range(cm.shape[0]):
-        for column in range(cm.shape[1]):
-            ax.text(
-                column,
-                row,
-                f"{cm[row, column]:d}",
-                ha="center",
-                va="center",
-                color="white" if cm[row, column] > threshold else "black",
-            )
-
-    ax.set_xlabel("Prédit", fontweight="bold")
-    ax.set_ylabel("Réel", fontweight="bold")
-    ax.set_title(
-        "Matrice de Confusion - Modèle de Classification",
-        fontsize=12,
-        fontweight="bold",
-    )
-    plt.tight_layout()
-    return fig
+from utils.constants import DIAG_COLS
 
 
 def evaluate_model_binaire(model, test_loader, device):
@@ -111,7 +47,7 @@ def evaluate_model_binaire(model, test_loader, device):
         )
     )
 
-    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+    fig, axes = plt.subplots(2, 1, figsize=(14, 5))
 
     cm = confusion_matrix(all_labels, binary_preds)
     image = axes[0].imshow(cm, interpolation="nearest", cmap="Blues")
@@ -184,13 +120,17 @@ def evaluate_model_dl(model, test_loader, device):
     acc = accuracy_score(all_labels, all_preds)
     print(f"Test Accuracy : {acc:.4f}\n")
 
-    print("Rapport de classification détaillé :")
-    print(
-        classification_report(
-            all_labels, all_preds, target_names=DIAG_COLS, zero_division=0
-        )
+    cr = classification_report(
+        all_labels, all_preds, target_names=DIAG_COLS, zero_division=0, output_dict=True
     )
+    print("Rapport de classification détaillé :")
+    print(cr)
 
     cm = confusion_matrix(all_labels, all_preds)
 
-    return {"auc": auc, "accuracy": acc, "confusion_matrix": cm}
+    return {
+        "auc": auc,
+        "accuracy": acc,
+        "confusion_matrix": cm,
+        "classification_report": cr,
+    }

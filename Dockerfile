@@ -4,6 +4,10 @@ FROM python:3.13-slim
 # Installer le binaire uv depuis l'image officielle d'Astral
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
+# Version de l'application
+ARG APP_VERSION
+ENV APP_VERSION=$APP_VERSION
+
 # Set the working directory inside the container
 WORKDIR /app
 
@@ -29,10 +33,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  # S'assurer que le path utilise l'environnement virtuel par défaut
 ENV PATH="/app/.venv/bin:$PATH"
 
-# Copier le reste du code de votre application (le dossier src, etc.)
-COPY src/ ./src/
+# Copier le reste du code de l'application
+COPY utils/ ./utils/
 COPY api/ ./api/
 COPY models/ ./models/
+COPY data/processed/ ./data/processed/
 COPY assets/ ./assets/
 COPY front/ ./front/
 

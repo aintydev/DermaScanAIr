@@ -1,6 +1,6 @@
 import importlib
 from pathlib import Path
-import src.dermascanair.constants as constants
+import utils.constants as constants
 
 
 def test_diag_cols_and_malignant_consistency():

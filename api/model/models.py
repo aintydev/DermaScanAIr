@@ -1,6 +1,10 @@
+import numpy as np
 import torch
 import torch.nn as nn
+from torch.utils.data import DataLoader
 from torchvision.models import (
+    resnet50,
+    ResNet50_Weights,
     EfficientNet_B0_Weights,
     efficientnet_b0,
     convnext_tiny,
@@ -8,6 +12,7 @@ from torchvision.models import (
     efficientnet_v2_s,
     EfficientNet_V2_S_Weights,
 )
+import joblib
 
 from api.preprocess.images import val_transform
 from api.schemas import BinaryclassResponse, MulticlasseResponse
@@ -20,10 +25,10 @@ def get_models(
     dropout_p: float = 0.3,
     torch_model: str = "eff_b0",
 ) -> nn.Module:
-    """Instancie un modèle EfficientNet-B0 adapté pour le dataset ISIC 2019.
+    """Instancie un modèle adapté pour le dataset ISIC 2019.
 
     Args:
-        num_classes (int):2 pour une classification binaire (Bénin vs Malin), ou
+        num_classes (int): 2 pour une classification binaire (Bénin vs Malin), ou
           N pour du multi-classe.
         freeze_backbone (bool): Si True, gèle les couches convolutives (pour le
           Linear Probing initial).
@@ -38,7 +43,11 @@ def get_models(
         out_features = num_classes
 
     # 1. Chargement du backbone pré-entraîné
-    if torch_model == "eff_v2s":
+    if torch_model == "resnet50":
+        weights = ResNet50_Weights.DEFAULT if pretrained else None
+        model = resnet50(weights=weights)
+        print("--------- [Model] ResNet-50 -----------------------------------------")
+    elif torch_model == "eff_v2s":
         weights = EfficientNet_V2_S_Weights.DEFAULT if pretrained else None
         model = efficientnet_v2_s(weights=weights)
         print("--------- [Model] EfficientNet_V2_S ---------------------------------")
@@ -55,30 +64,38 @@ def get_models(
     if freeze_backbone:
         for param in model.parameters():
             param.requires_grad = False
-        print("🔒 Backbone gelé - Transfer Learning - Phase 1.----------------------")
+        print(" Backbone gelé - Transfer Learning - Phase 1.----------------------")
         print("--------------------     LINEAR PROBING    --------------------------")
     else:
         for param in model.parameters():
             param.requires_grad = True
-        print("🔓 [Models] Backbone entièrement dégélé - Phase 2--------------------")
+        print(" Backbone entièrement dégélé - Phase 2--------------------")
         print("--------------------     FINE-TUNING       --------------------------")
 
-    # 3. Adaptation de la tête de classification (Classifier Head)
-    # EfficientNet possède un bloc séquentiel 'classifier' dont le second élément est la couche Linear.
-    in_features = next(
-        layer.in_features for layer in model.classifier if isinstance(layer, nn.Linear)
-    )
-
-    if torch_model == "convnext_tiny":
-        model.classifier[2] = nn.Sequential(
+    # 3. Adaptation de la tête de classification
+    if torch_model == "resnet50":
+        in_features = model.fc.in_features
+        model.fc = nn.Sequential(
             nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, out_features)
         )
     else:
-        model.classifier[1] = nn.Sequential(
-            nn.Dropout(p=dropout_p, inplace=True), nn.Linear(in_features, out_features)
+        in_features = next(
+            layer.in_features
+            for layer in model.classifier
+            if isinstance(layer, nn.Linear)
         )
+        if torch_model == "convnext_tiny":
+            model.classifier[2] = nn.Sequential(
+                nn.Dropout(p=dropout_p, inplace=True),
+                nn.Linear(in_features, out_features),
+            )
+        else:
+            model.classifier[1] = nn.Sequential(
+                nn.Dropout(p=dropout_p, inplace=True),
+                nn.Linear(in_features, out_features),
+            )
 
-    print(f"🎯 [Models] Tête de classification adaptée pour {out_features} classe(s).")
+    print(f" Tête de classification adaptée pour {out_features} classe(s).")
     return model
 
 
@@ -106,8 +123,8 @@ def predict_binaryclass(model, image, device) -> BinaryclassResponse:
         output = model(input_tensor)
         probability = torch.sigmoid(output).item()  # Probabilité entre 0 et 1
 
-    # Décision binaire (Seuil à 0.5)
-    predicted_class = "Malin" if probability >= 0.5 else "Bénin"
+    # Décision binaire (Seuil à 0.45)
+    predicted_class = "Malin" if probability >= 0.45 else "Bénin"
 
     # Réponse JSON renvoyée au client
     return BinaryclassResponse(
@@ -121,6 +138,7 @@ def predict_multiclass(
     model,
     image,
     class_names,
+    decision_threshold,
     device,
 ) -> MulticlasseResponse:
     model.eval()
@@ -133,8 +151,13 @@ def predict_multiclass(
 
     # Classe la plus probable
     pred_idx = int(torch.argmax(probs).item())
-    pred_class = class_names[pred_idx]
     pred_confidence = round(float(probs[pred_idx].item()), 4)
+    pred_class = class_names[pred_idx]
+    medical_decision = (
+        "Seuil atteint : décision médicale possible"
+        if pred_confidence >= decision_threshold
+        else "Seuil non atteint : vigilence requise"
+    )  # Seuil de confiance pour déterminer une classe
 
     # Probabilités pour chacune des classes (triées ou dans l'ordre des classes)
     probs_dict = {
@@ -147,4 +170,6 @@ def predict_multiclass(
         predicted_class_index=pred_idx,
         confidence=pred_confidence,
         probabilities=probs_dict,
+        medical_decision=medical_decision,
+        decision_threshold=decision_threshold,
     )

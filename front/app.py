@@ -6,11 +6,10 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from src.dermascanair.constants import (
-    CLASSE_FR_PATIENT,
-    CLASSE_MALIGNES,
-    DIAG_MALIN,
-)
+from utils.constants import CLASSE_FR_PATIENT, CLASSE_MALIGNES, DIAG_MALIN
+
+# Récupérer la version de l'application
+VERSION = os.getenv("APP_VERSION", "dev")
 
 
 @st.cache_resource
@@ -24,9 +23,15 @@ def get_logger() -> logging.Logger:
 
 logger = get_logger()
 
+# Configuration de la page Streamlit
+# Largeur de la page centrée, titre et icône
 st.set_page_config(
-    page_title="ISIC Skin Lesion Classifier", page_icon="🩺", layout="centered"
+    page_title="DermaScanAIr - Diagnostic de Lésions Cutanées",
+    page_icon="🩺",
+    layout="wide",
 )
+
+st.sidebar.info(f"Version : {VERSION}")
 
 HEADER_IMAGE = "/app/assets/logo_dermascanair_2.jpeg"
 
@@ -71,6 +76,7 @@ try:
         # Récupération et stockage dans la session Streamlit
         st.session_state["model_binary_torch"] = api_config.get("model_binary_torch")
         st.session_state["model_multi_torch"] = api_config.get("model_multi_torch")
+        st.session_state["model_multi_version"] = api_config.get("model_multi_version")
 
     else:
         st.error(
@@ -79,7 +85,7 @@ try:
         )
 except Exception as e:
     logger.exception("API Hors-ligne : %s", e)
-    st.sidebar.warning(f"⚠️ API Hors-ligne : {e}")
+    st.sidebar.warning(f" API Hors-ligne : {e}")
 
 if uploaded_file is not None:
     image = Image.open(uploaded_file)
@@ -105,7 +111,7 @@ if uploaded_file is not None:
         with col2:
             st.subheader("Résultats de l'analyse")
 
-            st.info(f"ℹ️ Le modèle chargé est {st.session_state['model_binary_torch']}")
+            st.info(f" Le modèle chargé est {st.session_state['model_binary_torch']}")
 
             if st.button(
                 "Lancer l'analyse du modèle", type="primary", key="btn_binary"
@@ -119,15 +125,16 @@ if uploaded_file is not None:
                         )
 
                         if response.status_code == 200:
+
                             result = response.json()
                             prediction = result["prediction"]
                             prob_malignant = result["probability_malignant"]
                             prob_benign = result["probability_benign"]
 
                             if prediction == "Malin":
-                                st.error(f"🚨 Diagnostic : **{prediction}**")
+                                st.error(f" Diagnostic : **{prediction}**")
                             else:
-                                st.success(f"✅ Diagnostic : **{prediction}**")
+                                st.success(f" Diagnostic : **{prediction}**")
 
                             st.metric(
                                 label="Score de Malignité",
@@ -139,7 +146,7 @@ if uploaded_file is not None:
                             )
 
                             st.warning(
-                                "⚠️ *Avertissement médical : Cet outil est une aide à la"
+                                " *Avertissement médical : Cet outil est une aide à la"
                                 " décision issue d'un projet de certification et ne se"
                                 " substitue en aucun cas à un diagnostic dermatologique"
                                 " professionnel.*"
@@ -154,7 +161,7 @@ if uploaded_file is not None:
                     except requests.exceptions.ConnectionError:
                         logger.error("Échec de connexion à l'API sur %s", API_URL)
                         st.error(
-                            "❌ Impossible de joindre l'API FastAPI sur"
+                            " Impossible de joindre l'API FastAPI sur"
                             f" `{API_URL}/predict/binaire`. Vérifiez que le service est"
                             " démarré."
                         )
@@ -173,7 +180,7 @@ if uploaded_file is not None:
 
         with col2:
             st.subheader("Résultats de l'analyse")
-            st.info(f"ℹ️ Le modèle chargé est {st.session_state['model_multi_torch']}")
+            st.info(f" Le modèle chargé est {st.session_state["model_multi_version"]}")
 
             if st.button("Lancer l'analyse du modèle", type="primary", key="btn_multi"):
                 with st.spinner(
@@ -186,31 +193,44 @@ if uploaded_file is not None:
 
                         if response.status_code == 200:
                             result = response.json()
+
                             predicted_class = result["predicted_class"]
                             predicted_class_index = result["predicted_class_index"]
                             confidence = result["confidence"]
                             probabilities = result["probabilities"]
+                            medical_decision = result["medical_decision"]
+                            decision_threshold = result["decision_threshold"]
 
-                            if predicted_class_index in CLASSE_MALIGNES:
-                                st.error(
-                                    "🚨 Diagnostic :"
-                                    f" {CLASSE_FR_PATIENT[predicted_class]} Prediction:"
-                                    f" **{confidence * 100:.2f}%**"
-                                )
-                            else:
+                            if confidence >= decision_threshold:
                                 st.success(
-                                    "✅ Diagnostic :"
-                                    f" {CLASSE_FR_PATIENT[predicted_class]} Prediction:"
-                                    f" **{confidence * 100:.2f}%**"
+                                    f" Seuil de confiance : {decision_threshold * 100:.2f}%"
+                                    f" - {medical_decision}"
+                                )
+                                if predicted_class_index in CLASSE_MALIGNES:
+                                    st.error(
+                                        " Diagnostic :"
+                                        f" {CLASSE_FR_PATIENT[predicted_class]}"
+                                        f" - Confiance : **{confidence * 100:.2f}%**"
+                                    )
+                                else:
+                                    st.success(
+                                        " Diagnostic :"
+                                        f" {CLASSE_FR_PATIENT[predicted_class]}"
+                                        f" - Confiance : **{confidence * 100:.2f}%**"
+                                    )
+                            else:
+                                st.error(
+                                    f" Seuil de confiance : {decision_threshold * 100:.2f}%"
+                                    f" - {medical_decision}"
                                 )
 
                             data_list = [
                                 {
-                                    "classe": CLASSE_FR_PATIENT[classe],
-                                    "confiance": round(prob * 100, 2),
+                                    "classe": f"{CLASSE_FR_PATIENT[classe]} ({classe})",
                                     "type": (
                                         "Malin" if classe in DIAG_MALIN else "Bénin"
                                     ),
+                                    "confiance": round(prob * 100, 2),
                                 }
                                 for classe, prob in probabilities.items()
                             ]
@@ -221,6 +241,10 @@ if uploaded_file is not None:
                                 .reset_index(drop=True)
                             )
 
+                            st.write("Probabilités par classe")
+
+                            # Affichage des probabilités par classe dans un tableau
+                            # ne pas afficher l'index du tableau
                             st.dataframe(
                                 df,
                                 column_config={
@@ -234,25 +258,26 @@ if uploaded_file is not None:
                                     ),
                                 },
                                 use_container_width=True,
+                                hide_index=True,
                             )
 
                             st.warning(
-                                "⚠️ *Avertissement médical : Cet outil est une aide à la"
+                                "*Avertissement médical : Cet outil est une aide à la"
                                 " décision issue d'un projet de certification et ne se"
                                 " substitue en aucun cas à un diagnostic dermatologique"
                                 " professionnel.*"
                             )
+
                         else:
                             logger.error("API Hors-ligne : %s", {response.status_code})
                             st.error(
                                 f"Erreur de l'API ({response.status_code}) :"
                                 f" {parse_api_error(response)}"
                             )
-
                     except requests.exceptions.ConnectionError:
                         logger.error("Échec de connexion à l'API sur %s", API_URL)
                         st.error(
-                            "❌ Impossible de joindre l'API FastAPI sur"
+                            " Impossible de joindre l'API FastAPI sur"
                             f" `{API_URL}/predict/multi`. Vérifiez que le service est"
                             " démarré."
                         )

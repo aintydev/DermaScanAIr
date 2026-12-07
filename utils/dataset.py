@@ -100,23 +100,25 @@ class MultiDataset(Dataset):
 
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
-        img_name = row["image"]
-        # Reconstruction du nom de l'image (extension .jpg supposée par défaut)
-        # Récupération du chemin de l'image
-        if self.img_dir is None:
-            raise ValueError("img_dir doit être défini pour charger les images.")
-        if not img_name.endswith(".jpg"):
-            img_name = f"{img_name}.jpg"
+        image = self.img_dir
 
-        img_path = os.path.join(self.img_dir, img_name)
+        if isinstance(self.img_dir, str):
+            img_name = row["image"]
+            # Reconstruction du nom de l'image (extension .jpg supposée par défaut)
+            # Récupération du chemin de l'image
+            if self.img_dir is None:
+                raise ValueError("img_dir doit être défini pour charger les images.")
+            if not img_name.endswith(".jpg"):
+                img_name = f"{img_name}.jpg"
 
-        # Chargement de l'image
-        try:
-            image = Image.open(img_path).convert("RGB")
-        except Exception as e:
-            raise FileNotFoundError(
-                f"Impossible de charger l'image : {img_path}. Erreur : {e}"
-            )
+            img_path = os.path.join(self.img_dir, img_name)
+            # Chargement de l'image
+            try:
+                image = Image.open(img_path).convert("RGB")
+            except Exception as e:
+                raise FileNotFoundError(
+                    f"Impossible de charger l'image : {img_path}. Erreur : {e}"
+                )
 
         # Application des transformations
         if self.transform:

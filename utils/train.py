@@ -1,19 +1,21 @@
 import os, random
 import time
+from datetime import datetime
 import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.tensorboard import SummaryWriter
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, WeightedRandomSampler
+import torch.nn.functional as F
 
 from sklearn.metrics import roc_auc_score
 
 from tqdm import tqdm
 
 # Importations depuis vos modules personnalisés
-from src.dermascanair.dataset import (
+from utils.dataset import (
     BinaryDataset,
     MultiDataset,
     TargetedAugmentedDataset,
@@ -22,7 +24,7 @@ from src.dermascanair.dataset import (
 )
 from api.preprocess.images import val_transform, train_transform, strong_train_transform
 from api.model.models import get_models
-from src.dermascanair.constants import (
+from utils.constants import (
     RANDOM_STATE,
     best_binary_model_500,
     IMAGES_PATH,
@@ -31,8 +33,6 @@ from src.dermascanair.constants import (
     LR_LOW,
     LR,
     BATCH_SIZE,
-    EPOCHS_P1,
-    EPOCHS_P2,
     MINORITY_IDX,
 )
 
@@ -166,7 +166,7 @@ class EarlyStopping:
         else:
             self.counter += 1
             print(
-                f"⚠️ EarlyStopping : Pas d'amélioration ({self.counter}/{self.patience})"
+                f" EarlyStopping : Pas d'amélioration ({self.counter}/{self.patience})"
             )
             if self.counter >= self.patience:
                 self.early_stop = True
@@ -190,11 +190,11 @@ def build_criterion(
 
     labels_int = labels_np.astype(np.int64).flatten()
 
+    if not use_class_weights:
+        return nn.BCEWithLogitsLoss()
+
     # --- Cas 1 : Classification binaire ---
     if num_classes == 2:
-        if not use_class_weights:
-            return nn.BCEWithLogitsLoss()
-
         num_negatives = np.count_nonzero(labels_int == 0)
         num_positives = np.count_nonzero(labels_int == 1)
         pos_weight_val = num_negatives / max(num_positives, 1)
@@ -202,9 +202,6 @@ def build_criterion(
         return nn.BCEWithLogitsLoss(pos_weight=pos_weight)
 
     # --- Cas 2 : Classification multi-classe ---
-    if not use_class_weights:
-        return nn.CrossEntropyLoss()
-
     counts = np.bincount(labels_int, minlength=num_classes)
     safe_counts = np.maximum(counts, 1)
     weights = counts.sum() / (num_classes * safe_counts)
@@ -227,7 +224,10 @@ def train_full_model(
     """Boucle d'entraînement complète avec suivi, checkpointing et early stopping."""
 
     # 1. Initialisation de TensorBoard (génère un dossier 'runs/')
-    writer = SummaryWriter(log_dir="runs/multi_experiment")
+    model_name = os.path.splitext(os.path.basename(model_save_path))[0]
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    log_dir = os.path.join("runs", f"{model_name}_{timestamp}")
+    writer = SummaryWriter(log_dir=log_dir)
 
     # 2. On arrete si on peut
     early_stopping = EarlyStopping(
@@ -281,13 +281,13 @@ def train_full_model(
         if val_auc > best_val_auc:
             best_val_auc = val_auc
             torch.save(model.state_dict(), model_save_path)
-            print(f"💾 Nouveau meilleur modèle sauvegardé ! (AUC: {val_auc:.4f})")
+            print(f" Nouveau meilleur modèle sauvegardé ! (AUC: {val_auc:.4f})")
 
         # Vérification de l'Early Stopping
         early_stopping(val_auc)
         if early_stopping.early_stop:
             print(
-                "\n🛑 Early stopping déclenché : Arrêt anticipé de l'entraînement pour"
+                "\n Early stopping déclenché : Arrêt anticipé de l'entraînement pour"
                 " éviter le surapprentissage."
             )
             break
@@ -301,10 +301,38 @@ def train_full_model(
     return history
 
 
+def getSampler(df, target_col="target_mal"):
+    """Crée un WeightedRandomSampler pour gérer le déséquilibre des classes.
+
+    Args:
+        df (pd.DataFrame): DataFrame contenant les labels.
+        target_col (str): Nom de la colonne contenant les labels.
+
+    Returns:
+        WeightedRandomSampler: Sampler pour le DataLoader.
+    """
+    # Récupérer les étiquettes (targets) de l'ensemble d'entraînement
+    targets = df[target_col].to_numpy()
+
+    # Compter les occurrences de chaque classe
+    class_sample_count = np.bincount(targets)
+    # Calculer les poids de classe (inversement proportionnels à la fréquence)
+    class_weights = 1.0 / class_sample_count
+    # Assigner un poids individuel à chaque échantillon du dataset
+    sample_weights = class_weights[targets]
+    sample_weights = torch.from_numpy(sample_weights).double()
+
+    # Créer le WeightedRandomSampler
+    # num_samples correspond au nombre total d'images qu'on veut voir défiler par époque
+    sampler = WeightedRandomSampler(
+        weights=sample_weights, num_samples=len(sample_weights), replacement=True
+    )
+    return sampler
+
+
 def train(
     num_classes: int = 2,
     device: str | torch.device = "cpu",
-    use_class_weights: bool = True,
     models_path: str = str(best_binary_model_500),
     torch_model: str = "eff_b0",
     subset: int = 500,
@@ -314,24 +342,21 @@ def train(
     epochs_p1: int = 5,
     epochs_p2: int = 10,
 ):
-    print(f"🚀 Utilisation du périphérique : {device}")
+    print(f" Utilisation du périphérique : {device}")
 
     utiliser_pin_memory = device == "cuda"
+    target_col = "target_mal" if num_classes == 2 else "target"
 
     # Instanciation des Datasets
     if fullset:
         train_subset_df = df_train
         val_subset_df = df_val
-        test_subset_df = df_test
     else:
         train_subset_df = get_sous_ensemble(
-            df_train, target_col="target_mal", n_per_class=subset
+            df_train, target_col=target_col, n_per_class=subset
         )
         val_subset_df = get_sous_ensemble(
-            df_val, target_col="target_mal", n_per_class=subset // 4
-        )
-        test_subset_df = get_sous_ensemble(
-            df_test, target_col="target_mal", n_per_class=subset // 4
+            df_val, target_col=target_col, n_per_class=subset // 4
         )
 
     if num_classes == 2:
@@ -341,6 +366,40 @@ def train(
         val_dataset = BinaryDataset(
             df_val, img_dir=str(IMAGES_PATH), transform=val_transform
         )
+
+        # 1. Count negative (Benign = 0) and positive (Malignant = 1) samples
+        num_negatives = (df_train["target_mal"] == 0).sum()
+        num_positives = (df_train["target_mal"] == 1).sum()
+
+        # 2. Calculate the ratio
+        pos_weight_value = num_negatives / num_positives
+
+        # 3. Convert to a PyTorch tensor of shape [1] and move it to your device (GPU/CPU)
+        pos_weight = torch.tensor([pos_weight_value], dtype=torch.float32).to(DEVICE)
+
+        print(f"Benign cases (0): {num_negatives}")
+        print(f"Malignant cases (1): {num_positives}")
+        print(f"Computed pos_weight: {pos_weight_value:.4f}")
+
+        # 4. Initialize BCEWithLogitsLoss with the pos_weight
+        criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+
+        # Instanciation des DataLoaders
+        train_loader = DataLoader(
+            train_dataset,
+            batch_size=BATCH_SIZE,
+            shuffle=True,
+            num_workers=2,
+            pin_memory=utiliser_pin_memory,
+        )
+        val_loader = DataLoader(
+            val_dataset,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=2,
+            pin_memory=utiliser_pin_memory,
+        )
+
     else:
         train_dataset = TargetedAugmentedDataset(
             df=train_subset_df,
@@ -349,45 +408,34 @@ def train(
             strong_transform=strong_train_transform,
             minority_classes=MINORITY_IDX,
         )
-
         val_dataset = MultiDataset(
             val_subset_df, img_dir=IMAGES_PATH, transform=val_transform
         )
-
-    # Instanciation des DataLoaders
-    train_loader = DataLoader(
-        train_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=True,
-        num_workers=2,
-        pin_memory=utiliser_pin_memory,
-    )
-    val_loader = DataLoader(
-        val_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=False,
-        num_workers=2,
-        pin_memory=utiliser_pin_memory,
-    )
-
-    # --- 4. GESTION DU DÉSÉQUILIBRE DE CLASSES ---
-    criterion = nn.BCEWithLogitsLoss()
-    if num_classes == 2:
-        criterion = build_criterion(
-            labels=df_train["target_mal"].to_numpy(),
-            num_classes=num_classes,
-            device=DEVICE,
-            use_class_weights=use_class_weights,
+        sampler = getSampler(train_subset_df, target_col=target_col)
+        # Instanciation des DataLoaders
+        train_loader = DataLoader(
+            train_dataset,
+            batch_size=BATCH_SIZE,
+            sampler=sampler,
+            num_workers=2,
+            pin_memory=utiliser_pin_memory,
         )
-    else:
+        val_loader = DataLoader(
+            val_dataset,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=2,
+            pin_memory=utiliser_pin_memory,
+        )
+        # C
         criterion = build_criterion(
             labels=df_train["target"].to_numpy(),
             num_classes=num_classes,
             device=DEVICE,
-            use_class_weights=use_class_weights,
+            use_class_weights=True,
         )
 
-    # --- 5. INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
+    # --- INITIALISATION DU MODÈLE, LOSS ET OPTIMISEUR ---
     # Phase 1 : Backbone gelé (Linear Probing)
     model = get_models(
         num_classes=num_classes, freeze_backbone=True, torch_model=torch_model
@@ -409,17 +457,12 @@ def train(
         criterion=criterion,
         optimizer=optimizer,
         device=device,
-        epochs=EPOCHS_P1,  # 3 à 5 époques suffisent pour la phase 1
+        epochs=epochs_p1,  # 3 à 5 époques suffisent pour la phase 1
         patience=2,
         model_save_path=models_path,
     )
 
     # Phase 2 : Fine Tuning
-    # Charger le meilleur modèle de la Phase 1
-    model = get_models(
-        num_classes=num_classes, freeze_backbone=False, torch_model=torch_model
-    ).to(device)
-
     # DÉGELER TOUTES LES COUCHES DU MODÈLE
     model.load_state_dict(torch.load(models_path, map_location=device))
 
@@ -439,7 +482,7 @@ def train(
         criterion=criterion,
         optimizer=optimizer,
         device=device,
-        epochs=EPOCHS_P2,  # Un peu plus d'époques pour converger finement
+        epochs=epochs_p2,  # Un peu plus d'époques pour converger finement
         patience=3,  # Early stopping pour s'arrêter au meilleur moment
         model_save_path=models_path,  # Met à jour le meilleur modèle global
     )
@@ -465,7 +508,6 @@ if __name__ == "__main__":
         train(
             num_classes=2,
             device=DEVICE,
-            use_class_weights=True,
             models_path=str(best_binary_model_500),
             df_train=df_train,
             df_val=df_val,
@@ -473,5 +515,5 @@ if __name__ == "__main__":
 
     except FileNotFoundError:
         print(
-            "❌ Erreur : Les dataframes d'entraînement ou de validation sont introuvables."
+            " Erreur : Les dataframes d'entraînement ou de validation sont introuvables."
         )

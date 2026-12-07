@@ -19,3 +19,9 @@ class MulticlasseResponse(BaseModel):
     probabilities: Dict[str, float] = Field(
         ..., description="Probabilité pour chaque classe"
     )
+    medical_decision: str = Field(
+        ..., description="Décision médicale basée sur le seuil de confiance"
+    )
+    decision_threshold: float = Field(
+        ..., ge=0.0, le=1.0, description="Seuil de confiance pour la décision médicale"
+    )
