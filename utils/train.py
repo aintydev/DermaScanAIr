@@ -166,7 +166,7 @@ class EarlyStopping:
         else:
             self.counter += 1
             print(
-                f"⚠️ EarlyStopping : Pas d'amélioration ({self.counter}/{self.patience})"
+                f" EarlyStopping : Pas d'amélioration ({self.counter}/{self.patience})"
             )
             if self.counter >= self.patience:
                 self.early_stop = True
@@ -342,7 +342,7 @@ def train(
     epochs_p1: int = 5,
     epochs_p2: int = 10,
 ):
-    print(f"🚀 Utilisation du périphérique : {device}")
+    print(f" Utilisation du périphérique : {device}")
 
     utiliser_pin_memory = device == "cuda"
     target_col = "target_mal" if num_classes == 2 else "target"

@@ -47,7 +47,7 @@ def evaluate_model_binaire(model, test_loader, device):
         )
     )
 
-    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+    fig, axes = plt.subplots(2, 1, figsize=(14, 5))
 
     cm = confusion_matrix(all_labels, binary_preds)
     image = axes[0].imshow(cm, interpolation="nearest", cmap="Blues")

@@ -16,7 +16,6 @@ import joblib
 
 from api.preprocess.images import val_transform
 from api.schemas import BinaryclassResponse, MulticlasseResponse
-from utils.constants import best_multipliers_path
 
 
 def get_models(
@@ -139,6 +138,7 @@ def predict_multiclass(
     model,
     image,
     class_names,
+    decision_threshold,
     device,
 ) -> MulticlasseResponse:
     model.eval()
@@ -152,8 +152,11 @@ def predict_multiclass(
     # Classe la plus probable
     pred_idx = int(torch.argmax(probs).item())
     pred_confidence = round(float(probs[pred_idx].item()), 4)
-    pred_class = (
-        class_names[pred_idx] if pred_confidence >= 0.65 else "Indéterminée"
+    pred_class = class_names[pred_idx]
+    medical_decision = (
+        "Seuil atteint : décision médicale possible"
+        if pred_confidence >= decision_threshold
+        else "Seuil non atteint : vigilence requise"
     )  # Seuil de confiance pour déterminer une classe
 
     # Probabilités pour chacune des classes (triées ou dans l'ordre des classes)
@@ -162,34 +165,11 @@ def predict_multiclass(
         for i, class_name in enumerate(class_names)
     }
 
-    # Application des multiplicateurs (best_multipliers)
-    probs_adjusted = probs * multipliers
-
-    # Normalisation pour obtenir une somme de 1
-    probs_adjusted_norm = probs_adjusted / torch.sum(probs_adjusted)
-
-    # Classe la plus probable (Ajustée)
-    pred_idx_adj = int(torch.argmax(probs_adjusted).item())
-    pred_adj_confidence = round(float(probs_adjusted_norm[pred_idx_adj].item()), 4)
-    pred_class_adj = (
-        class_names[pred_idx_adj] if pred_adj_confidence >= 0.65 else "Indéterminée"
-    )  # Seuil de confiance pour déterminer une classe ajustée
-
-    # Dictionnaire des probabilités ajustées
-    probs_adjusted_dict = {
-        class_name: round(
-            float(probs_adjusted_norm[i].item()), 4
-        )  # Correction: probs_adjusted_norm au lieu de probs
-        for i, class_name in enumerate(class_names)
-    }
-
     return MulticlasseResponse(
         predicted_class=pred_class,
         predicted_class_index=pred_idx,
         confidence=pred_confidence,
         probabilities=probs_dict,
-        predicted_class_adj=pred_class_adj,
-        predicted_class_adj_index=pred_idx_adj,
-        confidence_adj=pred_adj_confidence,
-        probabilities_adj=probs_adjusted_dict,
+        medical_decision=medical_decision,
+        decision_threshold=decision_threshold,
     )
