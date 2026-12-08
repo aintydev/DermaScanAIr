@@ -1,6 +1,6 @@
 [project]
 name = "dermascanair"
-version = "0.1.0"
+version = "0.8.0"
 description = "Solution de prédiction de lésions cutanées par IA afin de rendre d'aider le practicien de santé d'orienter le patient vers un spécialiste."
 readme = "README.md"
 authors = [
@@ -28,9 +28,10 @@ dependencies = [
     "uvicorn>=0.54.0",
 ]
 
-[project.scripts]
-dermascanair = "dermascanair:main"
-
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]
 build-backend = "uv_build"
+
+
+[tool.uv]
+package = false
