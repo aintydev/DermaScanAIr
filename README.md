@@ -60,10 +60,10 @@ DermaScanAIr/
 ```shell
 ###################
 ## 1. Lancer le Backend FastAPI
-uvicorn api.app:app --reload --host 127.0.0.1 --port 8000
+uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
 
 ## 2. Frontend - Streamlit
-streamlit run app_ui.py
+streamlit run front/app.py --server.port 8501 --server.address 127.0.0.1
 
 ###################
 ## Tout en un : Lancer avec docker

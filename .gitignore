@@ -26,9 +26,6 @@ temp/
 # Models
 models/
 
-# runs
-runs/
-
 # VS Code
 .vscode/
 *.code-workspace
