@@ -1,6 +1,6 @@
 [project]
 name = "dermascanair"
-version = "0.8.0"
+version = "0.9.0"
 description = "Solution de prédiction de lésions cutanées par IA afin de rendre d'aider le practicien de santé d'orienter le patient vers un spécialiste."
 readme = "README.md"
 authors = [
@@ -17,6 +17,7 @@ dependencies = [
     "pandas>=3.1.1",
     "peft==0.21.2",
     "pillow>=13.0.0",
+    "pytest>=9.2.0",
     "scikit-learn>=1.9.1",
     "streamlit>=1.67.0",
     "tensorboard>=2.21.0",

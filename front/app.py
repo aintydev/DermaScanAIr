@@ -133,10 +133,13 @@ if uploaded_file is not None:
                             medical_decision = result["medical_decision"]
                             decision_threshold = result["decision_threshold"]
 
-                            if prob_malignant >= decision_threshold:
+                            if (
+                                prob_malignant >= decision_threshold
+                                or prob_benign >= decision_threshold
+                            ):
                                 st.success(
                                     f" Seuil de confiance : {decision_threshold * 100:.2f}%"
-                                    f" - {medical_decision}"
+                                    f" - Seuil atteint : décision médicale possible"
                                 )
                                 if prediction == "Malin":
                                     st.error(f" Diagnostic : **{prediction}**")

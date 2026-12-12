@@ -152,9 +152,10 @@ async def predict_binary_route(file: UploadFile = File(...)):
         result = predict_binaryclass(
             model=models["binaryclass"],
             image=image,
-            decision_threshold=0.60,
+            decision_threshold=0.65,
             device=DEVICE,
         )
+        result = BinaryclassResponse.model_validate(result)
         elapsed_ms = (time.perf_counter() - start) * 1000
         logger.info(
             "Prédiction binaire OK | fichier=%s | pred=%s | durée=%.1f ms",
@@ -199,6 +200,7 @@ async def predict_multiclass_route(file: UploadFile = File(...)):
             decision_threshold=0.65,
             device=DEVICE,
         )
+        result = MulticlasseResponse.model_validate(result)
         elapsed_ms = (time.perf_counter() - start) * 1000
         logger.info(
             "Prédiction multiclasse OK | fichier=%s | classe=%s | conf=%.2f%% |"

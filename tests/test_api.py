@@ -29,10 +29,12 @@ def client(monkeypatch):
     monkeypatch.setattr(
         api_main,
         "predict_binaryclass",
-        lambda model, image, device: {
+        lambda model, image, decision_threshold, device: {
             "prediction": "Bénin",
             "probability_malignant": 0.12,
             "probability_benign": 0.88,
+            "medical_decision": "Seuil de confiance atteint, decision medicale possible",
+            "decision_threshold": 0.65,
         },
     )
 
@@ -40,7 +42,7 @@ def client(monkeypatch):
     monkeypatch.setattr(
         api_main,
         "predict_multiclass",
-        lambda model, image, class_names, device: {
+        lambda model, image, class_names, decision_threshold, device: {
             "predicted_class": "NV",
             "predicted_class_index": 1,
             "confidence": 0.85,
@@ -54,6 +56,8 @@ def client(monkeypatch):
                 "VASC": 0.01,
                 "SCC": 0.01,
             },
+            "medical_decision": "Seuil de confiance atteint, decision medicale possible",
+            "decision_threshold": 0.65,
         },
     )
 
