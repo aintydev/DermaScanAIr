@@ -33,7 +33,7 @@ DermaScanAIr/
 ├── front/
 │   └── app.py             # Front Streamlit
 ├── models/
-│   └── *.pth              # Modèles sauvegardés
+│   └── *.pth              # Modèles sauvegardés non chargés sur github
 ├── notebooks/
 │   └── *.py               # Notebooks de la formation, EDA en ML, Entrainements en DP
 ├── tests/
